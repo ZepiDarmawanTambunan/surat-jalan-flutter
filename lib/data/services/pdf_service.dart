@@ -278,14 +278,19 @@ class PdfService {
   /// sebelum lambang Polri di tengah halaman, tanpa bertabrakan.
   static const double lebarBlokKop = 220;
 
-  /// Lebar garis pembagi kop (pt) — SENGAJA lebih pendek dari blok
-  /// teks (220). Tepi kiri logo Polri berada tepat di ±220 pt dari
-  /// margin kiri (logo 52 pt di tengah halaman), jadi garis selebar
-  /// blok akan MENEMPEL ke logo (jarak terukur hanya 0,4 pt). Di
-  /// foto acuan jarak ujung garis ke logo ±15 pt, jadi garis dibuat
-  /// 205 pt: ujung kanannya berhenti 15 pt sebelum logo, sementara
-  /// teks kop di dalam blok tidak berubah sama sekali.
-  static const double lebarGarisKop = 205;
+  /// Lebar garis pembagi kop (pt): selebar blok teks, sesuai
+  /// panjang teks kop-nya. Garis ini TIDAK dipendekkan untuk
+  /// menghindari logo — yang digeser adalah logonya (lihat
+  /// [geserLogoPolriKanan]), sesuai permintaan pemilik dokumen.
+  static const double lebarGarisKop = lebarBlokKop;
+
+  /// Geser logo Polri ke kanan (pt) dari tengah halaman. Sedikit
+  /// saja: tanpa geser, tepi kiri logo (52 pt di tengah halaman)
+  /// jatuh tepat di ujung garis kop 220 pt sehingga garis MENEMPEL
+  /// ke logo (jarak terukur 0,4 pt). Geser 10 pt memberi jarak
+  /// ±9,5 pt — cukup tidak kena, dan logo tetap tampak di tengah
+  /// secara proporsional.
+  static const double geserLogoPolriKanan = 10;
 
   /// Blok teks kop: menempel di sisi kiri halaman, setiap baris teks
   /// RATA TENGAH di dalam blok (perataan teks ≠ posisi blok).
@@ -312,11 +317,10 @@ class PdfService {
             baris[2],
             pw.TextStyle(fontSize: 12, fontWeight: pw.FontWeight.bold),
           ),
-          // Garis bawah kop: selebar [lebarGarisKop] dari margin kiri
-          // (bukan selebar halaman, dan sedikit lebih pendek dari
-          // blok teks agar tidak menempel logo Polri), tepat di
-          // antara baris direktorat dan alamat — seperti dokumen
-          // asli. Alamat berada di bawah garis.
+          // Garis bawah kop: selebar [lebarGarisKop] (= blok teks)
+          // dari margin kiri, bukan selebar halaman, tepat di antara
+          // baris direktorat dan alamat — seperti dokumen asli.
+          // Alamat berada di bawah garis.
           pw.SizedBox(height: 1.5),
           pw.Align(
             alignment: pw.Alignment.centerLeft,
@@ -407,10 +411,13 @@ class PdfService {
             pw.Expanded(child: pw.SizedBox()),
           ],
         ),
-        // Logo Polri mengambang: tengah horizontal halaman, pusat
+        // Logo Polri mengambang: tengah horizontal halaman digeser
+        // sedikit ke kanan ([geserLogoPolriKanan], lewat left =
+        // 2x geser agar pusatnya bergeser tepat sebesar itu) supaya
+        // tepi kirinya tidak kena ujung garis kop; pusat
         // vertikalnya ±62 pt dari atas halaman seperti acuan.
         pw.Positioned(
-          left: 0,
+          left: geserLogoPolriKanan * 2,
           right: 0,
           top: geserLogoKop,
           child: pw.Center(child: _lambang(aset)),
