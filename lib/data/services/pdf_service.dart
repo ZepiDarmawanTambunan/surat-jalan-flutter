@@ -313,45 +313,61 @@ class PdfService {
     );
   }
 
+  /// Ukuran QR SJJ itu sendiri (pt, tanpa bantalan).
+  static const double ukuranQr = 66;
+
+  /// Bantalan putih (quiet zone) di sekeliling QR (pt per sisi). QR
+  /// yang menempel persis ke tepi layout mudah terlihat terpotong dan
+  /// sulit dipindai, jadi modul QR tidak pernah menyentuh tepi kotak.
+  static const double bantalanQr = 5;
+
+  /// Ukuran kotak QR lengkap dengan quiet zone-nya (pt). Kotak inilah
+  /// yang menjadi anak NON-Positioned pada kop (lihat [_kop]), jadi
+  /// tinggi pita kop selalu >= kotak ini dan QR tidak mungkin
+  /// terpotong oleh Stack.
+  static const double ukuranKotakQr = ukuranQr + bantalanQr * 2;
+
   /// Kop surat seperti dokumen asli: blok teks di sisi KIRI halaman
   /// (teksnya rata tengah di dalam blok, dengan garis bawah selebar
   /// blok di antara baris direktorat dan alamat), logo Polri tepat di
   /// TENGAH halaman, dan QR khusus SJJ di kanan atas dengan logo
   /// Ditlantas di tengahnya, seperti barcode instansi.
+  ///
+  /// Susunan Stack-nya disengaja begini (perbaikan QR ter-crop):
+  /// lapisan dasarnya adalah Row berisi blok teks + kotak QR sebagai
+  /// anak biasa (bukan Positioned), sehingga tinggi Stack mengikuti
+  /// elemen tertinggi — kotak QR 76 pt. Versi sebelumnya meletakkan
+  /// QR 66 pt sebagai Positioned di atas Row setinggi blok teks saja
+  /// (±52 pt); karena Stack paket `pdf` bawaan-nya memotong
+  /// (Overflow.clip) anak yang meluber, ±14 pt bagian bawah QR —
+  /// termasuk pola pencari sudut kiri bawah — terpotong. Satu-satunya
+  /// anak Positioned sekarang adalah logo Polri, yang mengisi seluruh
+  /// Stack (left/right/top/bottom 0) sehingga tidak pernah meluber.
   pw.Widget _kop(Surat surat, Pengaturan pengaturan, AsetDokumen? aset) {
     final baris = barisKop(pengaturan);
-    return pw.Column(
+    return pw.Stack(
       children: [
-        pw.Stack(
+        // Lapisan dasar (menentukan tinggi pita kop): blok teks kiri,
+        // ruang kosong tengah, dan kotak QR di kanan atas. Untuk SIJ
+        // tidak ada QR, jadi tingginya mengikuti blok teks seperti
+        // sebelumnya.
+        pw.Row(
+          crossAxisAlignment: pw.CrossAxisAlignment.start,
           children: [
-            // Lapisan dasar (menentukan tinggi pita kop): blok teks
-            // kiri + ruang kosong tengah & kanan.
-            pw.Row(
-              crossAxisAlignment: pw.CrossAxisAlignment.start,
-              children: [
-                _blokTeksKop(baris),
-                pw.Expanded(child: pw.SizedBox()),
-                pw.SizedBox(
-                  width: surat.varian.denganBarcode ? 70 : 0,
-                ),
-              ],
-            ),
-            // Logo Polri di tengah halaman (horizontal) dan di tengah
-            // pita kop (vertikal).
-            pw.Positioned(
-              left: 0,
-              right: 0,
-              top: 0,
-              bottom: 0,
-              child: pw.Center(child: _lambang(aset)),
-            ),
-            if (surat.varian.denganBarcode)
-              pw.Positioned(
-                right: 0,
-                top: 0,
-                child: _qrDenganLogo(surat, aset),
-              ),
+            _blokTeksKop(baris),
+            pw.Expanded(child: pw.SizedBox()),
+            if (surat.varian.denganBarcode) _qrDenganLogo(surat, aset),
           ],
+        ),
+        // Logo Polri di tengah halaman (horizontal) dan di tengah
+        // pita kop (vertikal) — mengambang di atas lapisan dasar,
+        // terkurung penuh di dalam Stack.
+        pw.Positioned(
+          left: 0,
+          right: 0,
+          top: 0,
+          bottom: 0,
+          child: pw.Center(child: _lambang(aset)),
         ),
         // TIDAK ada garis selebar halaman di bawah kop — satu-satunya
         // garis kop adalah garis di dalam blok teks kiri (lihat
@@ -363,6 +379,11 @@ class PdfService {
   /// QR code SJJ dengan koreksi error TINGGI dan logo Ditlantas kecil
   /// berbantalan putih di tengahnya — tetap terbaca pemindai walau
   /// bagian tengah tertutup logo, seperti barcode instansi.
+  ///
+  /// QR dibungkus kotak putih sebesar [ukuranKotakQr]: bantalan putih
+  /// di keempat sisi adalah quiet zone wajib QR sekaligus penutup
+  /// watermark di belakangnya, jadi tidak ada sisi QR yang menempel
+  /// atau terpotong tepi layout.
   pw.Widget _qrDenganLogo(Surat surat, AsetDokumen? aset) {
     final qr = pw.BarcodeWidget(
       color: _hitam,
@@ -372,30 +393,38 @@ class PdfService {
       data: 'Nomor: ${surat.nomorTampil}\n'
           'Nama: ${surat.nama}\n'
           'No. Polisi: ${surat.nomorPolisi}',
-      width: 66,
-      height: 66,
+      width: ukuranQr,
+      height: ukuranQr,
     );
     final logo = aset?.logoDitlantas;
-    if (logo == null) return qr;
-    return pw.SizedBox(
-      width: 66,
-      height: 66,
-      child: pw.Stack(
-        alignment: pw.Alignment.center,
-        children: [
-          qr,
-          pw.Container(
-            width: 18,
-            height: 18,
-            color: PdfColors.white,
-            padding: const pw.EdgeInsets.all(1.6),
-            child: pw.Image(
-              pw.MemoryImage(logo),
-              fit: pw.BoxFit.contain,
+    final pw.Widget isi = logo == null
+        ? qr
+        : pw.SizedBox(
+            width: ukuranQr,
+            height: ukuranQr,
+            child: pw.Stack(
+              alignment: pw.Alignment.center,
+              children: [
+                qr,
+                pw.Container(
+                  width: 18,
+                  height: 18,
+                  color: PdfColors.white,
+                  padding: const pw.EdgeInsets.all(1.6),
+                  child: pw.Image(
+                    pw.MemoryImage(logo),
+                    fit: pw.BoxFit.contain,
+                  ),
+                ),
+              ],
             ),
-          ),
-        ],
-      ),
+          );
+    return pw.Container(
+      width: ukuranKotakQr,
+      height: ukuranKotakQr,
+      color: PdfColors.white,
+      padding: const pw.EdgeInsets.all(bantalanQr),
+      child: isi,
     );
   }
 

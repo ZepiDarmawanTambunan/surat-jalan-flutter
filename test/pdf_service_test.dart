@@ -154,4 +154,27 @@ void main() {
     expect(bytes.length, greaterThan(60000));
     await File('/tmp/contoh_sjj_qr_logo.pdf').writeAsBytes(bytes);
   });
+
+  // Regresi QR ter-crop: dulu QR 66 pt diletakkan sebagai Positioned
+  // di Stack kop yang tingginya hanya setinggi blok teks (±52 pt),
+  // sehingga bagian bawah QR terpotong oleh Overflow.clip bawaan
+  // Stack. Sekarang kotak QR (QR + quiet zone) adalah anak biasa
+  // yang menentukan tinggi kop, jadi ukurannya harus konsisten dan
+  // PDF SJJ harus tetap tepat satu halaman.
+  test('kotak QR kop: ukuran konsisten, ada quiet zone, SJJ tetap '
+      'satu halaman', () async {
+    expect(PdfService.bantalanQr, greaterThan(0));
+    expect(
+      PdfService.ukuranKotakQr,
+      PdfService.ukuranQr + PdfService.bantalanQr * 2,
+    );
+    expect(PdfService.ukuranKotakQr, greaterThan(PdfService.ukuranQr));
+
+    final bytes = await service.buatPdf(
+      contoh(VarianSurat.sjj),
+      const Pengaturan(),
+    );
+    expectSatuHalaman(bytes);
+    await File('/tmp/contoh_sjj_tanpa_aset.pdf').writeAsBytes(bytes);
+  });
 }
