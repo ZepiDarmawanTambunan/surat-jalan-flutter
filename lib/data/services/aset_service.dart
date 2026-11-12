@@ -1,0 +1,128 @@
+import 'dart:io';
+
+import 'package:flutter/services.dart';
+import 'package:path/path.dart' as p;
+import 'package:path_provider/path_provider.dart';
+
+import '../models/aset_dokumen.dart';
+import '../repositories/pengaturan_repository.dart';
+
+/// Service aset gambar dokumen (logo, cap, tanda tangan, watermark).
+///
+/// Setiap jenis aset punya gambar bawaan yang terbundel di aplikasi.
+/// Pengguna bisa menggantinya dengan unggahan sendiri (aset tanda
+/// tangan boleh kedua peran; aset lain khusus superadmin — dijaga di
+/// AsetBloc): berkas disalin ke direktori dokumen aplikasi dan path-nya
+/// disimpan di tabel `pengaturan`. PDF selalu memakai aset aktif
+/// (unggahan bila ada).
+class AsetService {
+  AsetService(this._pengaturanRepository);
+
+  final PengaturanRepository _pengaturanRepository;
+
+  AsetDokumen? _cache;
+
+  /// Memeriksa magic bytes berkas gambar (PNG/JPEG/WebP/GIF/BMP).
+  static bool berkasGambarValid(List<int> bytes) {
+    if (bytes.length < 12) return false;
+    bool cocok(List<int> pola, [int offset = 0]) {
+      for (var i = 0; i < pola.length; i++) {
+        if (bytes[offset + i] != pola[i]) return false;
+      }
+      return true;
+    }
+
+    return cocok([0x89, 0x50, 0x4E, 0x47]) || // PNG
+        cocok([0xFF, 0xD8, 0xFF]) || // JPEG
+        cocok([0x47, 0x49, 0x46]) || // GIF
+        cocok([0x42, 0x4D]) || // BMP
+        (cocok([0x52, 0x49, 0x46, 0x46]) &&
+            cocok([0x57, 0x45, 0x42, 0x50], 8)); // WebP (RIFF....WEBP)
+  }
+
+  Future<Directory> _folderAset() async {
+    final docs = await getApplicationDocumentsDirectory();
+    final folder = Directory(p.join(docs.path, 'aset_dokumen'));
+    await folder.create(recursive: true);
+    return folder;
+  }
+
+  /// Path unggahan tersimpan untuk satu jenis aset (null bila bawaan).
+  Future<String?> pathUnggahan(JenisAset jenis) =>
+      _pengaturanRepository.ambilNilai(jenis.kunci);
+
+  Future<Map<JenisAset, String?>> semuaPathUnggahan() async => {
+        for (final jenis in JenisAset.values) jenis: await pathUnggahan(jenis),
+      };
+
+  /// Memuat byte semua aset aktif (unggahan bila ada, selain itu bawaan).
+  Future<AsetDokumen> muatAktif({bool paksaMuatUlang = false}) async {
+    if (_cache != null && !paksaMuatUlang) return _cache!;
+    Future<Uint8List?> muatSatu(JenisAset jenis) async {
+      final path = await pathUnggahan(jenis);
+      if (path != null) {
+        final berkas = File(path);
+        if (await berkas.exists()) {
+          return berkas.readAsBytes();
+        }
+      }
+      try {
+        final data = await rootBundle.load(jenis.pathBawaan);
+        return data.buffer.asUint8List();
+      } catch (_) {
+        return null;
+      }
+    }
+
+    _cache = AsetDokumen(
+      logoPolri: await muatSatu(JenisAset.logoPolri),
+      logoDitlantas: await muatSatu(JenisAset.logoDitlantas),
+      logoCap: await muatSatu(JenisAset.logoCap),
+      ttd: await muatSatu(JenisAset.ttd),
+      bgWatermark: await muatSatu(JenisAset.bgWatermark),
+    );
+    return _cache!;
+  }
+
+  /// Menyimpan berkas unggahan sebagai aset aktif untuk [jenis].
+  ///
+  /// Mengembalikan pesan kesalahan, atau null bila berhasil.
+  Future<String?> simpanUnggahan(JenisAset jenis, String pathSumber) async {
+    final sumber = File(pathSumber);
+    if (!await sumber.exists()) {
+      return 'Berkas tidak ditemukan.';
+    }
+    final bytes = await sumber.readAsBytes();
+    if (!berkasGambarValid(bytes)) {
+      return 'Berkas bukan gambar yang didukung (PNG/JPG/WebP/GIF/BMP).';
+    }
+    var ekstensi = p.extension(pathSumber).toLowerCase();
+    if (ekstensi.isEmpty || ekstensi.length > 5) ekstensi = '.png';
+    final folder = await _folderAset();
+    // Nama tetap per jenis agar unggahan baru menimpa yang lama.
+    final tujuan = File(p.join(folder.path, '${jenis.name}$ekstensi'));
+    final lama = await pathUnggahan(jenis);
+    await tujuan.writeAsBytes(bytes, flush: true);
+    if (lama != null && lama != tujuan.path) {
+      final berkasLama = File(lama);
+      if (await berkasLama.exists()) await berkasLama.delete();
+    }
+    await _pengaturanRepository.simpanNilai(jenis.kunci, tujuan.path);
+    _cache = null;
+    return null;
+  }
+
+  /// Mengembalikan satu jenis aset ke gambar bawaan aplikasi.
+  Future<void> kembalikanBawaan(JenisAset jenis) async {
+    final lama = await pathUnggahan(jenis);
+    if (lama != null) {
+      final berkas = File(lama);
+      if (await berkas.exists()) await berkas.delete();
+    }
+    await _pengaturanRepository.hapusNilai(jenis.kunci);
+    _cache = null;
+  }
+
+  /// Buang cache (mis. setelah impor database mengganti pengaturan).
+  void segarkan() => _cache = null;
+}
