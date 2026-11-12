@@ -104,16 +104,16 @@ class PdfService {
     if (logo != null) {
       return pw.Image(
         pw.MemoryImage(logo),
-        width: 46,
-        height: 46,
+        width: ukuranLogoPolri,
+        height: ukuranLogoPolri,
         fit: pw.BoxFit.contain,
       );
     }
     return pw.SizedBox(
-      width: 44,
-      height: 48,
+      width: 50,
+      height: 54,
       child: pw.CustomPaint(
-        size: const PdfPoint(44, 48),
+        size: const PdfPoint(50, 54),
         painter: gambarPerisai,
       ),
     );
@@ -138,7 +138,9 @@ class PdfService {
       crossAxisAlignment: pw.CrossAxisAlignment.start,
       children: [
         _kop(surat, pengaturan, aset),
-        pw.SizedBox(height: 6),
+        // Jarak kop -> judul diukur dari foto acuan asli: alamat
+        // berakhir ±80 pt dan judul mulai ±100 pt dari atas halaman.
+        pw.SizedBox(height: jarakKopKeJudul),
         pw.Center(
           child: pw.Text(
             'SURAT KETERANGAN',
@@ -321,11 +323,28 @@ class PdfService {
   /// sulit dipindai, jadi modul QR tidak pernah menyentuh tepi kotak.
   static const double bantalanQr = 5;
 
-  /// Ukuran kotak QR lengkap dengan quiet zone-nya (pt). Kotak inilah
-  /// yang menjadi anak NON-Positioned pada kop (lihat [_kop]), jadi
-  /// tinggi pita kop selalu >= kotak ini dan QR tidak mungkin
-  /// terpotong oleh Stack.
+  /// Ukuran kotak QR lengkap dengan quiet zone-nya (pt). Di kop,
+  /// kotak ini MENGAMBANG sebagai Positioned pada Stack yang
+  /// overflow-nya visible (lihat [_kop]), jadi ukurannya tidak
+  /// menggelembungkan tinggi pita kop dan tidak ada sisi QR yang
+  /// terpotong.
   static const double ukuranKotakQr = ukuranQr + bantalanQr * 2;
+
+  /// Ukuran logo Polri di kop (pt). Diukur dari foto acuan asli:
+  /// inti emas lambang ±48 pt — sebelumnya 46 pt untuk seluruh
+  /// gambar sehingga lambang tampil lebih kecil dari acuan.
+  static const double ukuranLogoPolri = 52;
+
+  /// Geser turun logo Polri dari atas pita kop (pt). Di foto acuan,
+  /// pusat lambang berada ±62 pt dari atas halaman (±32 pt dari
+  /// atas kop) — sedikit di bawah pusat blok teks kop, bukan tepat
+  /// di pusat pita kop.
+  static const double geserLogoKop = 6;
+
+  /// Jarak dari bawah blok teks kop ke judul 'SURAT KETERANGAN'
+  /// (pt). Di foto acuan: alamat berakhir ±80 pt, judul mulai
+  /// ±100 pt dari atas halaman.
+  static const double jarakKopKeJudul = 18;
 
   /// Diameter lencana BULAT berisi logo Ditlantas di tengah QR (pt).
   /// Seperti barcode instansi pada umumnya, logonya duduk di dalam
@@ -341,42 +360,52 @@ class PdfService {
   /// TENGAH halaman, dan QR khusus SJJ di kanan atas dengan logo
   /// Ditlantas di tengahnya, seperti barcode instansi.
   ///
-  /// Susunan Stack-nya disengaja begini (perbaikan QR ter-crop):
-  /// lapisan dasarnya adalah Row berisi blok teks + kotak QR sebagai
-  /// anak biasa (bukan Positioned), sehingga tinggi Stack mengikuti
-  /// elemen tertinggi — kotak QR 76 pt. Versi sebelumnya meletakkan
-  /// QR 66 pt sebagai Positioned di atas Row setinggi blok teks saja
-  /// (±52 pt); karena Stack paket `pdf` bawaan-nya memotong
-  /// (Overflow.clip) anak yang meluber, ±14 pt bagian bawah QR —
-  /// termasuk pola pencari sudut kiri bawah — terpotong. Satu-satunya
-  /// anak Positioned sekarang adalah logo Polri, yang mengisi seluruh
-  /// Stack (left/right/top/bottom 0) sehingga tidak pernah meluber.
+  /// Susunan Stack-nya disengaja begini (gabungan perbaikan QR
+  /// ter-crop + penyesuaian jarak terhadap foto acuan asli):
+  /// tinggi pita kop ditentukan HANYA oleh blok teks (±52 pt), sama
+  /// seperti acuan (blok teks ±31–80 pt dari atas halaman). Kotak QR
+  /// 76 pt dan logo Polri diletakkan sebagai Positioned yang
+  /// mengambang, dan Stack memakai `overflow: visible` — tanpa itu,
+  /// Stack paket `pdf` bawaan-nya memotong (Overflow.clip) anak yang
+  /// meluber sehingga bagian bawah QR dulu terpotong; dengan
+  /// visible, QR tampil utuh meluber ke area kosong di kanan bawah
+  /// kop (di acuan pun QR berakhir ±97 pt, di bawah blok teks).
+  /// Kotak QR di dalam Row penentu tinggi pernah dicoba, tapi pita
+  /// kop jadi 76 pt sehingga logo dan judul terdorong ±13 pt lebih
+  /// jauh dari acuan — susunan mengambang ini yang cocok.
+  /// Logo Polri: di tengah halaman secara horizontal, digeser turun
+  /// [geserLogoKop] agar pusatnya sejajar acuan (±62 pt).
   pw.Widget _kop(Surat surat, Pengaturan pengaturan, AsetDokumen? aset) {
     final baris = barisKop(pengaturan);
     return pw.Stack(
+      overflow: pw.Overflow.visible,
       children: [
-        // Lapisan dasar (menentukan tinggi pita kop): blok teks kiri,
-        // ruang kosong tengah, dan kotak QR di kanan atas. Untuk SIJ
-        // tidak ada QR, jadi tingginya mengikuti blok teks seperti
-        // sebelumnya.
+        // Lapisan dasar (satu-satunya penentu tinggi pita kop):
+        // blok teks kiri + ruang kosong tengah & kanan.
         pw.Row(
           crossAxisAlignment: pw.CrossAxisAlignment.start,
           children: [
             _blokTeksKop(baris),
             pw.Expanded(child: pw.SizedBox()),
-            if (surat.varian.denganBarcode) _qrDenganLogo(surat, aset),
           ],
         ),
-        // Logo Polri di tengah halaman (horizontal) dan di tengah
-        // pita kop (vertikal) — mengambang di atas lapisan dasar,
-        // terkurung penuh di dalam Stack.
+        // Logo Polri mengambang: tengah horizontal halaman, pusat
+        // vertikalnya ±62 pt dari atas halaman seperti acuan.
         pw.Positioned(
           left: 0,
           right: 0,
-          top: 0,
-          bottom: 0,
+          top: geserLogoKop,
           child: pw.Center(child: _lambang(aset)),
         ),
+        // QR khusus SJJ mengambang di kanan atas; meluber ke bawah
+        // melewati tinggi pita kop tanpa terpotong (overflow
+        // visible) dan tanpa menggeser judul di bawahnya.
+        if (surat.varian.denganBarcode)
+          pw.Positioned(
+            right: 0,
+            top: 0,
+            child: _qrDenganLogo(surat, aset),
+          ),
         // TIDAK ada garis selebar halaman di bawah kop — satu-satunya
         // garis kop adalah garis di dalam blok teks kiri (lihat
         // _blokTeksKop), sesuai dokumen asli.

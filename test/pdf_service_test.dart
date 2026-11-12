@@ -174,6 +174,11 @@ void main() {
     // koreksi error level tinggi.
     expect(PdfService.ukuranLencanaQr, greaterThan(0));
     expect(PdfService.ukuranLencanaQr, lessThan(PdfService.ukuranQr / 2));
+    // Susunan kop mengikuti foto acuan asli: logo Polri lebih besar
+    // dari 46 pt lama dan ada jarak kop -> judul yang terukur
+    // (alamat ±80 pt, judul ±100 pt dari atas halaman).
+    expect(PdfService.ukuranLogoPolri, greaterThan(46));
+    expect(PdfService.jarakKopKeJudul, greaterThan(6));
 
     final bytes = await service.buatPdf(
       contoh(VarianSurat.sjj),
