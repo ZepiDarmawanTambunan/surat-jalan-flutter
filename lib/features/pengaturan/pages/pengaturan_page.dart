@@ -407,57 +407,87 @@ class _PengaturanPageState extends State<PengaturanPage> {
   Widget _barisAset(JenisAset jenis, AsetState state) {
     final bytes = state.aset.untukJenis(jenis);
     final unggahan = state.memakaiUnggahan(jenis);
+    final tombolGanti = OutlinedButton(
+      onPressed: () => _gantiAset(jenis),
+      child: const Text('Ganti'),
+    );
+    final tombolBawaan = OutlinedButton(
+      onPressed: unggahan
+          ? () => context.read<AsetBloc>().add(AsetDikembalikan(jenis))
+          : null,
+      child: const Text('Bawaan'),
+    );
+    final pratinjauDanLabel = Row(
+      children: [
+        Container(
+          width: 56,
+          height: 56,
+          decoration: BoxDecoration(
+            color: Colors.white,
+            border: Border.all(color: const Color(0xFF23201A), width: 1.2),
+          ),
+          child: bytes == null
+              ? const Icon(Icons.image_not_supported_outlined)
+              : Image.memory(bytes, fit: BoxFit.contain),
+        ),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                jenis.label,
+                style: const TextStyle(fontWeight: FontWeight.w700),
+              ),
+              Text(
+                unggahan ? 'Memakai gambar unggahan' : 'Gambar bawaan',
+                style: const TextStyle(
+                  fontSize: 12,
+                  color: Colors.black54,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),
       child: KartuKertas(
         offset: 3,
         padding: const EdgeInsets.all(10),
-        child: Row(
-          children: [
-            Container(
-              width: 56,
-              height: 56,
-              decoration: BoxDecoration(
-                color: Colors.white,
-                border: Border.all(color: const Color(0xFF23201A), width: 1.2),
-              ),
-              child: bytes == null
-                  ? const Icon(Icons.image_not_supported_outlined)
-                  : Image.memory(bytes, fit: BoxFit.contain),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+        // Responsif: di kartu sempit (HP) tombol Ganti/Bawaan pindah
+        // ke baris sendiri di bawah pratinjau — sebaris penuh
+        // overflow 20px di lebar 360dp. Di kartu lebar tetap
+        // sebaris seperti biasa.
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            if (constraints.maxWidth < 540) {
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Text(
-                    jenis.label,
-                    style: const TextStyle(fontWeight: FontWeight.w700),
-                  ),
-                  Text(
-                    unggahan ? 'Memakai gambar unggahan' : 'Gambar bawaan',
-                    style: const TextStyle(
-                      fontSize: 12,
-                      color: Colors.black54,
-                    ),
+                  pratinjauDanLabel,
+                  const SizedBox(height: 10),
+                  Row(
+                    children: [
+                      Expanded(child: tombolGanti),
+                      const SizedBox(width: 8),
+                      Expanded(child: tombolBawaan),
+                    ],
                   ),
                 ],
-              ),
-            ),
-            OutlinedButton(
-              onPressed: () => _gantiAset(jenis),
-              child: const Text('Ganti'),
-            ),
-            const SizedBox(width: 6),
-            OutlinedButton(
-              onPressed: unggahan
-                  ? () => context
-                      .read<AsetBloc>()
-                      .add(AsetDikembalikan(jenis))
-                  : null,
-              child: const Text('Bawaan'),
-            ),
-          ],
+              );
+            }
+            return Row(
+              children: [
+                Expanded(child: pratinjauDanLabel),
+                const SizedBox(width: 8),
+                tombolGanti,
+                const SizedBox(width: 6),
+                tombolBawaan,
+              ],
+            );
+          },
         ),
       ),
     );

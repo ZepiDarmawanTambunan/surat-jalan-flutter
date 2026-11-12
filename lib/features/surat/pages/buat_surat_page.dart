@@ -276,16 +276,18 @@ class _BuatSuratPageState extends State<BuatSuratPage> {
                     errorText: _namaError,
                     capitalization: TextCapitalization.characters,
                   ),
-                  _kolom(controller: _pekerjaan, label: 'Pekerjaan'),
+                  _pasangan(
+                    _kolom(controller: _pekerjaan, label: 'Pekerjaan'),
+                    _kolom(
+                      controller: _noKtp,
+                      label: 'No. KTP',
+                      keyboardType: TextInputType.number,
+                    ),
+                  ),
                   _kolom(
                     controller: _alamat,
                     label: 'Alamat',
                     maxLines: 2,
-                  ),
-                  _kolom(
-                    controller: _noKtp,
-                    label: 'No. KTP',
-                    keyboardType: TextInputType.number,
                   ),
                   const SizedBox(height: 16),
                   const Text(
@@ -296,24 +298,30 @@ class _BuatSuratPageState extends State<BuatSuratPage> {
                     ),
                   ),
                   const SizedBox(height: 12),
-                  _kolom(
-                    controller: _nomorPolisi,
-                    label: 'a. Nomor Polisi',
-                    capitalization: TextCapitalization.characters,
+                  _pasangan(
+                    _kolom(
+                      controller: _nomorPolisi,
+                      label: 'a. Nomor Polisi',
+                      capitalization: TextCapitalization.characters,
+                    ),
+                    _kolom(controller: _merek, label: 'b. Merek Kendaraan'),
                   ),
-                  _kolom(controller: _merek, label: 'b. Merek Kendaraan'),
-                  _kolom(controller: _jenis, label: 'c. Jenis Kendaraan'),
-                  _kolom(
-                    controller: _nomorRangka,
-                    label: 'd. Nomor Rangka',
-                    capitalization: TextCapitalization.characters,
+                  _pasangan(
+                    _kolom(controller: _jenis, label: 'c. Jenis Kendaraan'),
+                    _kolom(
+                      controller: _nomorRangka,
+                      label: 'd. Nomor Rangka',
+                      capitalization: TextCapitalization.characters,
+                    ),
                   ),
-                  _kolom(
-                    controller: _nomorMesin,
-                    label: 'e. Nomor Mesin',
-                    capitalization: TextCapitalization.characters,
+                  _pasangan(
+                    _kolom(
+                      controller: _nomorMesin,
+                      label: 'e. Nomor Mesin',
+                      capitalization: TextCapitalization.characters,
+                    ),
+                    _kolom(controller: _warna, label: 'f. Warna'),
                   ),
-                  _kolom(controller: _warna, label: 'f. Warna'),
                   _kolom(
                     controller: _atasNama,
                     label: 'g. Atas Nama Kendaraan',
@@ -345,6 +353,31 @@ class _BuatSuratPageState extends State<BuatSuratPage> {
               ),
             ),
           ),
+        );
+      },
+    );
+  }
+
+  /// Dua kolom isian berdampingan di layar lebar (tablet & desktop,
+  /// lebar formulir >= 680dp) agar formulir tidak memanjang ke
+  /// bawah; di HP keduanya ditumpuk seperti biasa. Urutan isian
+  /// tetap berurutan di kedua mode.
+  Widget _pasangan(Widget kiri, Widget kanan) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        if (constraints.maxWidth < 680) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [kiri, kanan],
+          );
+        }
+        return Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(child: kiri),
+            const SizedBox(width: 12),
+            Expanded(child: kanan),
+          ],
         );
       },
     );

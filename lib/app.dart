@@ -208,7 +208,11 @@ class _BerandaShellState extends State<BerandaShell> {
     if (lebar >= 600) {
       return Scaffold(
         appBar: AppBar(
-          title: const Text('Surat Keterangan Ditlantas'),
+          title: const Text(
+            'Surat Keterangan Ditlantas',
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
           actions: [_MenuAkun(pengguna: widget.pengguna)],
         ),
         body: Row(
@@ -235,7 +239,11 @@ class _BerandaShellState extends State<BerandaShell> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Surat Keterangan Ditlantas'),
+        title: const Text(
+          'Surat Keterangan Ditlantas',
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+        ),
         actions: [_MenuAkun(pengguna: widget.pengguna)],
       ),
       drawer: Drawer(
@@ -380,14 +388,19 @@ class _Sidebar extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 6),
-          Row(
+          // Wrap, BUKAN Row: dua tombol ini lebar alaminya melebihi
+          // lebar kartu di sidebar 264dp (overflow terukur 137px).
+          // Dengan Wrap, tombol Keluar turun ke baris berikutnya
+          // bila tidak muat, di lebar berapa pun.
+          Wrap(
+            spacing: 4,
+            runSpacing: 0,
             children: [
               TextButton.icon(
                 onPressed: () => tampilkanDialogGantiSandi(context),
                 icon: const Icon(Icons.key_outlined, size: 17),
                 label: const Text('Ganti Sandi'),
               ),
-              const Spacer(),
               TextButton.icon(
                 onPressed: () => context
                     .read<AuthBloc>()
@@ -485,10 +498,14 @@ class _MenuAkun extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Di HP sempit (<480dp) label peran disembunyikan dari AppBar
+    // agar judul tidak terdesak — peran tetap terlihat di kepala
+    // menu akun saat ikon ditekan.
+    final tampilkanPeran = MediaQuery.sizeOf(context).width >= 480;
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        CapLabel(teks: pengguna.peran.label.toUpperCase()),
+        if (tampilkanPeran) CapLabel(teks: pengguna.peran.label.toUpperCase()),
         PopupMenuButton<String>(
           icon: const Icon(Icons.account_circle_outlined),
           tooltip: 'Akun: ${pengguna.namaTampil} (@${pengguna.username})',

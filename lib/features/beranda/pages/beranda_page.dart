@@ -112,36 +112,62 @@ class BerandaPage extends StatelessWidget {
     final hariIni = WaktuJakarta.now();
     return BlocBuilder<BuatSuratBloc, BuatSuratState>(
       builder: (context, state) {
+        final blokNomor = Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('NOMOR BERIKUTNYA', style: gayaMono(ukuran: 11)),
+            const SizedBox(height: 4),
+            Text(
+              'Nomor: ${state.nomorBerikutnyaTampil}',
+              style: gayaMono(ukuran: 15, berat: FontWeight.w700),
+            ),
+          ],
+        );
+        final blokTanggal = Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('HARI INI', style: gayaMono(ukuran: 11)),
+            const SizedBox(height: 4),
+            Text(
+              formatTanggalPanjang(hariIni),
+              style: const TextStyle(fontWeight: FontWeight.w700),
+            ),
+          ],
+        );
         return KartuKertas(
           isi: RetroWarna.kuningLembut,
-          child: Row(
-            children: [
-              Expanded(
-                child: Column(
+          // Responsif: di kartu sempit (HP) nomor & tanggal ditumpuk
+          // ke bawah; di kartu lebar berdampingan seperti biasa.
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              if (constraints.maxWidth < 560) {
+                return Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('NOMOR BERIKUTNYA', style: gayaMono(ukuran: 11)),
-                    const SizedBox(height: 4),
-                    Text(
-                      'Nomor: ${state.nomorBerikutnyaTampil}',
-                      style: gayaMono(ukuran: 15, berat: FontWeight.w700),
-                    ),
+                    blokNomor,
+                    const SizedBox(height: 10),
+                    blokTanggal,
                   ],
-                ),
-              ),
-              const SizedBox(width: 12),
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.end,
+                );
+              }
+              return Row(
                 children: [
-                  Text('HARI INI', style: gayaMono(ukuran: 11)),
-                  const SizedBox(height: 4),
-                  Text(
-                    formatTanggalPanjang(hariIni),
-                    style: const TextStyle(fontWeight: FontWeight.w700),
+                  Expanded(child: blokNomor),
+                  const SizedBox(width: 12),
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [
+                      Text('HARI INI', style: gayaMono(ukuran: 11)),
+                      const SizedBox(height: 4),
+                      Text(
+                        formatTanggalPanjang(hariIni),
+                        style: const TextStyle(fontWeight: FontWeight.w700),
+                      ),
+                    ],
                   ),
                 ],
-              ),
-            ],
+              );
+            },
           ),
         );
       },
