@@ -169,6 +169,11 @@ void main() {
       PdfService.ukuranQr + PdfService.bantalanQr * 2,
     );
     expect(PdfService.ukuranKotakQr, greaterThan(PdfService.ukuranQr));
+    // Lencana logo di tengah QR bulat dan jauh lebih kecil dari QR,
+    // agar tertutupnya modul tengah tetap di bawah daya pulih
+    // koreksi error level tinggi.
+    expect(PdfService.ukuranLencanaQr, greaterThan(0));
+    expect(PdfService.ukuranLencanaQr, lessThan(PdfService.ukuranQr / 2));
 
     final bytes = await service.buatPdf(
       contoh(VarianSurat.sjj),

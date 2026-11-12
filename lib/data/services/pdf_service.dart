@@ -327,6 +327,14 @@ class PdfService {
   /// terpotong oleh Stack.
   static const double ukuranKotakQr = ukuranQr + bantalanQr * 2;
 
+  /// Diameter lencana BULAT berisi logo Ditlantas di tengah QR (pt).
+  /// Seperti barcode instansi pada umumnya, logonya duduk di dalam
+  /// lingkaran putih — bukan petak putih persegi — supaya modul QR
+  /// di sudut-sudut petak lama kembali terlihat melingkari logo.
+  /// Diameter ini menutup ±7% luas QR, jauh di bawah daya pulih
+  /// koreksi error level tinggi QR-nya.
+  static const double ukuranLencanaQr = 20;
+
   /// Kop surat seperti dokumen asli: blok teks di sisi KIRI halaman
   /// (teksnya rata tengah di dalam blok, dengan garis bawah selebar
   /// blok di antara baris direktorat dan alamat), logo Polri tepat di
@@ -377,8 +385,9 @@ class PdfService {
   }
 
   /// QR code SJJ dengan koreksi error TINGGI dan logo Ditlantas kecil
-  /// berbantalan putih di tengahnya — tetap terbaca pemindai walau
-  /// bagian tengah tertutup logo, seperti barcode instansi.
+  /// di dalam lencana putih BULAT (lingkaran) di tengahnya — tetap
+  /// terbaca pemindai walau bagian tengah tertutup logo, seperti
+  /// barcode instansi pada umumnya.
   ///
   /// QR dibungkus kotak putih sebesar [ukuranKotakQr]: bantalan putih
   /// di keempat sisi adalah quiet zone wajib QR sekaligus penutup
@@ -406,11 +415,18 @@ class PdfService {
               alignment: pw.Alignment.center,
               children: [
                 qr,
+                // Lencana bulat: lingkaran putih + logo Ditlantas
+                // di tengahnya (logo diperkecil di dalam lingkaran
+                // agar sayap lambangnya tidak menyentuh tepi bulat).
                 pw.Container(
-                  width: 18,
-                  height: 18,
-                  color: PdfColors.white,
-                  padding: const pw.EdgeInsets.all(1.6),
+                  width: ukuranLencanaQr,
+                  height: ukuranLencanaQr,
+                  decoration: const pw.BoxDecoration(
+                    color: PdfColors.white,
+                    shape: pw.BoxShape.circle,
+                  ),
+                  alignment: pw.Alignment.center,
+                  padding: const pw.EdgeInsets.all(2.8),
                   child: pw.Image(
                     pw.MemoryImage(logo),
                     fit: pw.BoxFit.contain,
