@@ -179,6 +179,14 @@ void main() {
     // (alamat ±80 pt, judul ±100 pt dari atas halaman).
     expect(PdfService.ukuranLogoPolri, greaterThan(46));
     expect(PdfService.jarakKopKeJudul, greaterThan(6));
+    // Garis kop lebih pendek dari blok teks: ujung kanannya harus
+    // berjarak aman (±15 pt) dari tepi kiri logo Polri, tidak
+    // menempel seperti saat garisnya selebar blok (220 pt).
+    expect(PdfService.lebarGarisKop, lessThan(PdfService.lebarBlokKop));
+    expect(
+      PdfService.lebarBlokKop - PdfService.lebarGarisKop,
+      greaterThanOrEqualTo(12),
+    );
 
     final bytes = await service.buatPdf(
       contoh(VarianSurat.sjj),
