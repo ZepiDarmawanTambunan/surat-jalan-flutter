@@ -48,6 +48,7 @@ void main() {
         'logo_cap.png',
         'ttd.png',
         'bg_watermark.png',
+        'logo_qr.png',
       ]) {
         final bytes = await File('assets/dokumen/$nama').readAsBytes();
         expect(

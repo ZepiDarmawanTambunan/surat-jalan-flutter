@@ -16,6 +16,11 @@ enum JenisAset {
     'aset_bg_watermark',
     'Background Watermark',
     'assets/dokumen/bg_watermark.png',
+  ),
+  logoQr(
+    'aset_logo_qr',
+    'Logo Tengah Barcode',
+    'assets/dokumen/logo_qr.png',
   );
 
   const JenisAset(this.kunci, this.label, this.pathBawaan);
@@ -37,6 +42,7 @@ class AsetDokumen extends Equatable {
     this.logoCap,
     this.ttd,
     this.bgWatermark,
+    this.logoQr,
   });
 
   final Uint8List? logoPolri;
@@ -45,12 +51,17 @@ class AsetDokumen extends Equatable {
   final Uint8List? ttd;
   final Uint8List? bgWatermark;
 
+  /// Lambang di tengah barcode QR (bawaan: lambang Ditlantas biru
+  /// di atas bidang putih, dipotong dari QR dokumen asli).
+  final Uint8List? logoQr;
+
   Uint8List? untukJenis(JenisAset jenis) => switch (jenis) {
         JenisAset.logoPolri => logoPolri,
         JenisAset.logoDitlantas => logoDitlantas,
         JenisAset.logoCap => logoCap,
         JenisAset.ttd => ttd,
         JenisAset.bgWatermark => bgWatermark,
+        JenisAset.logoQr => logoQr,
       };
 
   @override
@@ -60,5 +71,6 @@ class AsetDokumen extends Equatable {
         logoCap?.length,
         ttd?.length,
         bgWatermark?.length,
+        logoQr?.length,
       ];
 }

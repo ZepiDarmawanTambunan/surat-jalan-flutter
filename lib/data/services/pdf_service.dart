@@ -47,16 +47,25 @@ class PdfService {
   static const double qrAtas = 30.7;
   static const double ukuranKotakQr = 68.2;
 
-  /// Bantalan putih (quiet zone) di sekeliling modul QR (pt per sisi).
-  static const double bantalanQr = 2.7;
+  /// Bantalan putih (quiet zone) di sekeliling modul QR (pt per
+  /// sisi). Pada dokumen asli modul QR hampir memenuhi kotaknya
+  /// (gambar QR 208x208 px tampil 68,2 pt, modulnya membentang
+  /// ±67,2 pt), jadi bantalannya hanya 0,5 pt.
+  static const double bantalanQr = 0.5;
 
   /// Ukuran modul QR itu sendiri (pt, tanpa bantalan).
   static const double ukuranQr = ukuranKotakQr - bantalanQr * 2;
 
-  /// Diameter lencana BULAT berisi logo Ditlantas di tengah QR (pt),
-  /// seperti barcode instansi pada umumnya. Menutup ±7% luas QR —
-  /// jauh di bawah daya pulih koreksi error level tingginya.
-  static const double ukuranLencanaQr = 20;
+  /// Logo di tengah QR: lambang Ditlantas BIRU di atas bidang
+  /// putih, dipotong langsung dari gambar QR dokumen asli (petak
+  /// 100x90 px dari gambar 208x208 px). Posisi & ukurannya di
+  /// dalam kotak QR mengikuti potongan aslinya persis (skala
+  /// 68,2/208 pt per px). Menutup ±21% luas QR — masih di bawah
+  /// daya pulih koreksi error level tinggi (30%).
+  static const double logoQrKiri = 17.7; // 54 px dari tepi kiri QR
+  static const double logoQrAtas = 18.7; // 57 px dari tepi atas QR
+  static const double logoQrLebar = 32.8; // 100 px
+  static const double logoQrTinggi = 29.5; // 90 px
 
   /// Kotak cap (stempel) asli: 140,9 x 140,9 pt di kiri blok tanda
   /// tangan, digambar DI BELAKANG teks (di dokumen asli cap memang
@@ -371,10 +380,11 @@ class PdfService {
     );
   }
 
-  /// QR code SJJ dengan koreksi error TINGGI dan logo Ditlantas kecil
-  /// di dalam lencana putih BULAT di tengahnya — tetap terbaca
-  /// pemindai walau bagian tengah tertutup logo, seperti barcode
-  /// instansi pada umumnya (dan seperti QR pada dokumen aslinya).
+  /// QR code SJJ dengan koreksi error TINGGI dan logo Ditlantas
+  /// biru di tengahnya — petak gambar yang sama persis seperti QR
+  /// pada dokumen aslinya (lambang di atas bidang putih, dipotong
+  /// dari berkas DOCX), ditempatkan pada posisi & ukuran aslinya.
+  /// Tetap terbaca pemindai walau bagian tengah tertutup logo.
   pw.Widget _qrDenganLogo(Surat surat, AsetDokumen? aset) {
     final qr = pw.BarcodeWidget(
       color: _hitam,
@@ -387,39 +397,31 @@ class PdfService {
       width: ukuranQr,
       height: ukuranQr,
     );
-    final logo = aset?.logoDitlantas;
-    final pw.Widget isi = logo == null
-        ? qr
-        : pw.SizedBox(
-            width: ukuranQr,
-            height: ukuranQr,
-            child: pw.Stack(
-              alignment: pw.Alignment.center,
-              children: [
-                qr,
-                pw.Container(
-                  width: ukuranLencanaQr,
-                  height: ukuranLencanaQr,
-                  decoration: const pw.BoxDecoration(
-                    color: PdfColors.white,
-                    shape: pw.BoxShape.circle,
-                  ),
-                  alignment: pw.Alignment.center,
-                  padding: const pw.EdgeInsets.all(2.8),
-                  child: pw.Image(
-                    pw.MemoryImage(logo),
-                    fit: pw.BoxFit.contain,
-                  ),
-                ),
-              ],
-            ),
-          );
+    final logo = aset?.logoQr;
     return pw.Container(
       width: ukuranKotakQr,
       height: ukuranKotakQr,
       color: PdfColors.white,
-      padding: const pw.EdgeInsets.all(bantalanQr),
-      child: isi,
+      child: pw.Stack(
+        children: [
+          pw.Positioned(
+            left: bantalanQr,
+            top: bantalanQr,
+            child: qr,
+          ),
+          if (logo != null)
+            pw.Positioned(
+              left: logoQrKiri,
+              top: logoQrAtas,
+              child: pw.Image(
+                pw.MemoryImage(logo),
+                width: logoQrLebar,
+                height: logoQrTinggi,
+                fit: pw.BoxFit.fill,
+              ),
+            ),
+        ],
+      ),
     );
   }
 

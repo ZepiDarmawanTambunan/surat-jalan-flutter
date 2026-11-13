@@ -76,6 +76,7 @@ void main() {
       logoCap: await baca('logo_cap.png'),
       ttd: await baca('ttd.png'),
       bgWatermark: await baca('bg_watermark.png'),
+      logoQr: await baca('logo_qr.png'),
     );
 
     final sjj = await service.buatPdf(
@@ -144,6 +145,7 @@ void main() {
       logoCap: await baca('logo_cap.png'),
       ttd: await baca('ttd.png'),
       bgWatermark: await baca('bg_watermark.png'),
+      logoQr: await baca('logo_qr.png'),
     );
     final bytes = await service.buatPdf(
       contoh(VarianSurat.sjj),
@@ -169,11 +171,24 @@ void main() {
       PdfService.ukuranQr + PdfService.bantalanQr * 2,
     );
     expect(PdfService.ukuranKotakQr, greaterThan(PdfService.ukuranQr));
-    // Lencana logo di tengah QR bulat dan jauh lebih kecil dari QR,
-    // agar tertutupnya modul tengah tetap di bawah daya pulih
-    // koreksi error level tinggi.
-    expect(PdfService.ukuranLencanaQr, greaterThan(0));
-    expect(PdfService.ukuranLencanaQr, lessThan(PdfService.ukuranQr / 2));
+    // Logo tengah barcode mengikuti potongan QR asli DOCX (petak
+    // 100x90 px pada posisi (54, 57) px dari gambar 208x208 px
+    // yang tampil 68,2 pt): seluruh petaknya di dalam kotak QR
+    // dan luasnya di bawah sepertiga luas QR — tertutupnya modul
+    // tengah tetap dalam daya pulih koreksi error level tinggi.
+    expect(PdfService.logoQrLebar, greaterThan(0));
+    expect(
+      PdfService.logoQrKiri + PdfService.logoQrLebar,
+      lessThan(PdfService.ukuranKotakQr),
+    );
+    expect(
+      PdfService.logoQrAtas + PdfService.logoQrTinggi,
+      lessThan(PdfService.ukuranKotakQr),
+    );
+    expect(
+      PdfService.logoQrLebar * PdfService.logoQrTinggi,
+      lessThan(PdfService.ukuranKotakQr * PdfService.ukuranKotakQr / 3),
+    );
     // Kotak QR utuh di dalam halaman, di kanan atas.
     expect(
       PdfService.qrKiri + PdfService.ukuranKotakQr,

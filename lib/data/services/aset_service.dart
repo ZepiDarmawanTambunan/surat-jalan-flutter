@@ -103,6 +103,7 @@ class AsetService {
       logoCap: await muatSatu(JenisAset.logoCap),
       ttd: await muatSatu(JenisAset.ttd),
       bgWatermark: await muatSatu(JenisAset.bgWatermark),
+      logoQr: await muatSatu(JenisAset.logoQr),
     );
     return _cache!;
   }
