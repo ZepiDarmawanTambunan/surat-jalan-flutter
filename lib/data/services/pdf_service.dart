@@ -107,11 +107,8 @@ class PdfService {
     );
     doc.addPage(
       pw.Page(
-        pageTheme: pw.PageTheme(
-          pageFormat: PdfPageFormat.a4,
-          margin: pw.EdgeInsets.zero,
-          buildBackground: (_) => _watermark(aset),
-        ),
+        pageFormat: PdfPageFormat.a4,
+        margin: pw.EdgeInsets.zero,
         build: (_) => _halaman(surat, pengaturan, aset),
       ),
     );
@@ -127,8 +124,12 @@ class PdfService {
     if (bg != null) {
       // Gambar latar penuh halaman dari dokumen asli (pola teks
       // "DIT LANTAS POLDA SUMUT" + lambang Ditlantas besar).
-      return pw.FullPage(
-        ignoreMargins: true,
+      // Digambar sebagai lapisan pertama tumpukan halaman — bukan
+      // lewat buildBackground — supaya ikut tampil di pratinjau
+      // aplikasi, bukan hanya di berkas PDF & hasil cetak.
+      return pw.SizedBox(
+        width: PdfPageFormat.a4.width,
+        height: PdfPageFormat.a4.height,
         child: pw.Image(
           pw.MemoryImage(bg),
           fit: pw.BoxFit.cover,
@@ -137,9 +138,11 @@ class PdfService {
         ),
       );
     }
-    return pw.FullPage(
-      ignoreMargins: true,
+    return pw.SizedBox(
+      width: PdfPageFormat.a4.width,
+      height: PdfPageFormat.a4.height,
       child: pw.Stack(
+        overflow: pw.Overflow.clip,
         children: [
           for (var i = 0; i < 7; i++)
             pw.Positioned(
@@ -172,6 +175,8 @@ class PdfService {
     return pw.Stack(
       overflow: pw.Overflow.visible,
       children: [
+        // Lapisan paling belakang: watermark sehalaman penuh.
+        _watermark(aset),
         // Penentu ukuran tumpukan: seluruh halaman.
         pw.Container(
           width: PdfPageFormat.a4.width,

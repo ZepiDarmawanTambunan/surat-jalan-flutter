@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:ui' as ui;
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
@@ -168,6 +169,45 @@ void main() {
       // Akun dummy ikut dibuat oleh migrasi v3.
       final users = await db.query('users');
       expect(users.length, 2);
+    });
+  });
+
+  group('perataan watermark (AsetService.ratakanDiAtasPutih)', () {
+    test('PNG beralpha rendah menjadi opak di atas putih, pola utuh',
+        () async {
+      // Tiru gambar watermark asli dari DOCX: biru muda
+      // (205, 220, 255) dengan alpha rendah 0x20 (32/255).
+      final perekam = ui.PictureRecorder();
+      final kanvas = ui.Canvas(perekam);
+      kanvas.drawRect(
+        const ui.Rect.fromLTWH(0, 0, 8, 8),
+        ui.Paint()..color = const ui.Color(0x20CDDCFF),
+      );
+      final sumber = await perekam.endRecording().toImage(8, 8);
+      final dataSumber =
+          await sumber.toByteData(format: ui.ImageByteFormat.png);
+      sumber.dispose();
+
+      final rata = await AsetService.ratakanDiAtasPutih(
+        dataSumber!.buffer.asUint8List(),
+      );
+
+      final codec = await ui.instantiateImageCodec(rata);
+      final bingkai = await codec.getNextFrame();
+      final hasil = bingkai.image;
+      codec.dispose();
+      expect(hasil.width, 8);
+      expect(hasil.height, 8);
+      final piksel =
+          await hasil.toByteData(format: ui.ImageByteFormat.rawRgba);
+      hasil.dispose();
+      // Piksel pertama: alpha penuh 255, dan warnanya ramuan di
+      // atas putih: R ≈ 205*(32/255)+255*(223/255) ≈ 249,
+      // G ≈ 251, B tetap 255.
+      expect(piksel!.getUint8(3), 255);
+      expect(piksel.getUint8(0), closeTo(249, 6));
+      expect(piksel.getUint8(1), closeTo(251, 6));
+      expect(piksel.getUint8(2), 255);
     });
   });
 }

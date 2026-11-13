@@ -107,6 +107,41 @@ class AsetService {
     return _cache!;
   }
 
+  /// Meratakan gambar yang polanya tersimpan pada kanal alpha
+  /// (transparan) ke latar putih, dan mengembalikannya sebagai PNG
+  /// tanpa alpha — persis seperti gambar itu tampil di atas kertas.
+  /// Mengembalikan byte asli bila perataan gagal.
+  static Future<Uint8List> ratakanDiAtasPutih(Uint8List bytes) async {
+    try {
+      final codec = await ui.instantiateImageCodec(bytes);
+      final frame = await codec.getNextFrame();
+      final sumber = frame.image;
+      codec.dispose();
+      final recorder = ui.PictureRecorder();
+      final canvas = ui.Canvas(recorder);
+      canvas.drawRect(
+        ui.Rect.fromLTWH(
+          0,
+          0,
+          sumber.width.toDouble(),
+          sumber.height.toDouble(),
+        ),
+        ui.Paint()..color = const ui.Color(0xFFFFFFFF),
+      );
+      canvas.drawImage(sumber, ui.Offset.zero, ui.Paint());
+      final gambar = await recorder
+          .endRecording()
+          .toImage(sumber.width, sumber.height);
+      sumber.dispose();
+      final data = await gambar.toByteData(format: ui.ImageByteFormat.png);
+      gambar.dispose();
+      if (data == null) return bytes;
+      return data.buffer.asUint8List();
+    } catch (_) {
+      return bytes;
+    }
+  }
+
   /// Menyimpan berkas unggahan sebagai aset aktif untuk [jenis].
   ///
   /// Mengembalikan pesan kesalahan, atau null bila berhasil.
@@ -123,13 +158,24 @@ class AsetService {
       return 'Berkas gambar rusak / tidak bisa dibaca utuh. '
           'Pilih berkas gambar lain.';
     }
+    var bytesAkhir = bytes;
     var ekstensi = p.extension(pathSumber).toLowerCase();
     if (ekstensi.isEmpty || ekstensi.length > 5) ekstensi = '.png';
+    if (jenis == JenisAset.bgWatermark) {
+      // Watermark diratakan ke putih saat disimpan: gambar yang
+      // polanya tersimpan pada kanal alpha rendah (seperti berkas
+      // asli dari DOCX) tidak tampil di sebagian penampil PDF
+      // (pratinjau aplikasi) walau muncul di berkas & hasil cetak.
+      // Setelah rata menjadi PNG tanpa alpha, tampil di mana pun.
+      // (Aset bawaan pun sudah diratakan dengan cara yang sama.)
+      bytesAkhir = await ratakanDiAtasPutih(bytes);
+      ekstensi = '.png';
+    }
     final folder = await _folderAset();
     // Nama tetap per jenis agar unggahan baru menimpa yang lama.
     final tujuan = File(p.join(folder.path, '${jenis.name}$ekstensi'));
     final lama = await pathUnggahan(jenis);
-    await tujuan.writeAsBytes(bytes, flush: true);
+    await tujuan.writeAsBytes(bytesAkhir, flush: true);
     if (lama != null && lama != tujuan.path) {
       final berkasLama = File(lama);
       if (await berkasLama.exists()) await berkasLama.delete();

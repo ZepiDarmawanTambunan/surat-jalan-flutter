@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../core/theme/retro_theme.dart';
@@ -9,6 +10,27 @@ import '../../../data/repositories/surat_repository.dart';
 import '../../arsip/bloc/arsip_bloc.dart';
 import '../bloc/buat_surat_bloc.dart';
 import 'pratinjau_surat_page.dart';
+
+/// Memaksa setiap ketikan menjadi HURUF BESAR langsung saat
+/// mengetik — isian surat keterangan selalu kapital, mengikuti
+/// format dokumen aslinya. (Lapisan repository juga menegakkan
+/// hal yang sama saat menyimpan, untuk jalur masuk lain.)
+class FormatterHurufBesar extends TextInputFormatter {
+  const FormatterHurufBesar();
+
+  @override
+  TextEditingValue formatEditUpdate(
+    TextEditingValue nilaiLama,
+    TextEditingValue nilaiBaru,
+  ) {
+    final besar = nilaiBaru.text.toUpperCase();
+    if (besar == nilaiBaru.text) return nilaiBaru;
+    return nilaiBaru.copyWith(
+      text: besar,
+      composing: TextRange.empty,
+    );
+  }
+}
 
 /// Formulir pembuatan Surat Keterangan baru.
 class BuatSuratPage extends StatefulWidget {
@@ -251,6 +273,8 @@ class _BuatSuratPageState extends State<BuatSuratPage> {
                     TextField(
                       controller: _nomorManual,
                       onChanged: (_) => setState(() {}),
+                      textCapitalization: TextCapitalization.characters,
+                      inputFormatters: const [FormatterHurufBesar()],
                       decoration: InputDecoration(
                         labelText: 'Nomor surat lengkap (manual)',
                         hintText: '/ 1025 / XI / 2026 / LANTAS',
@@ -274,7 +298,6 @@ class _BuatSuratPageState extends State<BuatSuratPage> {
                     controller: _nama,
                     label: 'Nama *',
                     errorText: _namaError,
-                    capitalization: TextCapitalization.characters,
                   ),
                   _pasangan(
                     _kolom(controller: _pekerjaan, label: 'Pekerjaan'),
@@ -302,7 +325,6 @@ class _BuatSuratPageState extends State<BuatSuratPage> {
                     _kolom(
                       controller: _nomorPolisi,
                       label: 'a. Nomor Polisi',
-                      capitalization: TextCapitalization.characters,
                     ),
                     _kolom(controller: _merek, label: 'b. Merek Kendaraan'),
                   ),
@@ -311,14 +333,12 @@ class _BuatSuratPageState extends State<BuatSuratPage> {
                     _kolom(
                       controller: _nomorRangka,
                       label: 'd. Nomor Rangka',
-                      capitalization: TextCapitalization.characters,
                     ),
                   ),
                   _pasangan(
                     _kolom(
                       controller: _nomorMesin,
                       label: 'e. Nomor Mesin',
-                      capitalization: TextCapitalization.characters,
                     ),
                     _kolom(controller: _warna, label: 'f. Warna'),
                   ),
@@ -388,7 +408,6 @@ class _BuatSuratPageState extends State<BuatSuratPage> {
     required String label,
     String? errorText,
     TextInputType? keyboardType,
-    TextCapitalization capitalization = TextCapitalization.none,
     int maxLines = 1,
   }) {
     return Padding(
@@ -396,7 +415,8 @@ class _BuatSuratPageState extends State<BuatSuratPage> {
       child: TextField(
         controller: controller,
         keyboardType: keyboardType,
-        textCapitalization: capitalization,
+        textCapitalization: TextCapitalization.characters,
+        inputFormatters: const [FormatterHurufBesar()],
         maxLines: maxLines,
         decoration: InputDecoration(
           labelText: label,

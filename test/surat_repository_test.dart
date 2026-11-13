@@ -127,6 +127,74 @@ void main() {
     expect(salinan.nama, 'SITI AMINAH');
   });
 
+  test('buatSurat menyimpan semua isian sebagai HURUF BESAR', () async {
+    const draftKecil = SuratDraft(
+      varian: VarianSurat.sij,
+      nama: 'Yang Ping Ping',
+      pekerjaan: 'Wiraswasta',
+      alamat: 'Jl. Setia Luhur No. 75, Medan',
+      noKtp: '1271161108880002',
+      nomorPolisi: 'bk 1517 xe',
+      merekKendaraan: 'Toyota / Kijang Innova',
+      jenisKendaraan: 'Mobil Penumpang',
+      nomorRangka: 'mhfxr42g3e0030594',
+      nomorMesin: '2kdu652336',
+      warna: 'Putih',
+      atasNamaKendaraan: 'Khaidar',
+      alamatKendaraan: 'Jl. Setia Luhur No. 75, Medan',
+    );
+    final surat = await repository.buatSurat(draftKecil);
+    expect(surat.nama, 'YANG PING PING');
+    expect(surat.pekerjaan, 'WIRASWASTA');
+    expect(surat.alamat, 'JL. SETIA LUHUR NO. 75, MEDAN');
+    expect(surat.nomorPolisi, 'BK 1517 XE');
+    expect(surat.merekKendaraan, 'TOYOTA / KIJANG INNOVA');
+    expect(surat.jenisKendaraan, 'MOBIL PENUMPANG');
+    expect(surat.nomorRangka, 'MHFXR42G3E0030594');
+    expect(surat.nomorMesin, '2KDU652336');
+    expect(surat.warna, 'PUTIH');
+    expect(surat.atasNamaKendaraan, 'KHAIDAR');
+    // Yang terbaca kembali dari arsip pun kapital.
+    final tersimpan = await repository.suratById(surat.id!);
+    expect(tersimpan?.nama, 'YANG PING PING');
+    expect(tersimpan?.alamat, 'JL. SETIA LUHUR NO. 75, MEDAN');
+  });
+
+  test('buatSurat manual: nomor ketikan ikut dijadikan huruf besar',
+      () async {
+    const draftManualKecil = SuratDraft(
+      varian: VarianSurat.sij,
+      modeNomor: ModeNomor.manual,
+      nomorManual: '/ 1025 / xi / 2026 / lantas',
+      nama: 'siti aminah',
+    );
+    final surat = await repository.buatSurat(draftManualKecil);
+    expect(surat.nomorTampil, '/ 1025 / XI / 2026 / LANTAS');
+    expect(surat.nama, 'SITI AMINAH');
+  });
+
+  test('ajukanUlang menormalkan data lama yang belum kapital', () async {
+    // Sisipkan langsung lewat datasource (meniru data lama dari
+    // sebelum aturan huruf besar berlaku).
+    final datasource = SuratLocalDatasource(
+      databaseProvider: () async => db,
+    );
+    final lama = await datasource.insert(
+      Surat(
+        varian: VarianSurat.sjj,
+        nomorUrut: 5,
+        tanggalTerbit: DateTime(2025, 5, 20),
+        nama: 'budi lama',
+        nomorPolisi: 'bk 1 a',
+        createdAt: DateTime(2025, 5, 20),
+        updatedAt: DateTime(2025, 5, 20),
+      ),
+    );
+    final salinan = await repository.ajukanUlang(lama.id!);
+    expect(salinan.nama, 'BUDI LAMA');
+    expect(salinan.nomorPolisi, 'BK 1 A');
+  });
+
   test('pengaturan tersimpan dan terbaca kembali; bawaan bila kosong',
       () async {
     final repoPengaturan = PengaturanRepository(

@@ -43,6 +43,12 @@ class SuratDraft {
   final String alamatKendaraan;
 }
 
+/// Menormalkan teks isian surat: pangkas spasi tepi dan jadikan
+/// HURUF BESAR SEMUA — data pada surat keterangan resmi memang
+/// selalu kapital (mengikuti dokumen aslinya), jadi semua isian
+/// disimpan dalam bentuk kapital apa pun cara mengetiknya.
+String _kapital(String teks) => teks.trim().toUpperCase();
+
 /// Repository arsip surat: penomoran otomatis, pembuatan, pengajuan ulang.
 class SuratRepository {
   SuratRepository(this._datasource);
@@ -81,20 +87,20 @@ class SuratRepository {
       varian: draft.varian,
       nomorUrut: nomor,
       modeNomor: draft.modeNomor,
-      nomorManual: manual ? draft.nomorManual?.trim() : null,
+      nomorManual: manual ? _kapital(draft.nomorManual ?? '') : null,
       tanggalTerbit: sekarang,
-      nama: draft.nama,
-      pekerjaan: draft.pekerjaan,
-      alamat: draft.alamat,
-      noKtp: draft.noKtp,
-      nomorPolisi: draft.nomorPolisi,
-      merekKendaraan: draft.merekKendaraan,
-      jenisKendaraan: draft.jenisKendaraan,
-      nomorRangka: draft.nomorRangka,
-      nomorMesin: draft.nomorMesin,
-      warna: draft.warna,
-      atasNamaKendaraan: draft.atasNamaKendaraan,
-      alamatKendaraan: draft.alamatKendaraan,
+      nama: _kapital(draft.nama),
+      pekerjaan: _kapital(draft.pekerjaan),
+      alamat: _kapital(draft.alamat),
+      noKtp: _kapital(draft.noKtp),
+      nomorPolisi: _kapital(draft.nomorPolisi),
+      merekKendaraan: _kapital(draft.merekKendaraan),
+      jenisKendaraan: _kapital(draft.jenisKendaraan),
+      nomorRangka: _kapital(draft.nomorRangka),
+      nomorMesin: _kapital(draft.nomorMesin),
+      warna: _kapital(draft.warna),
+      atasNamaKendaraan: _kapital(draft.atasNamaKendaraan),
+      alamatKendaraan: _kapital(draft.alamatKendaraan),
       createdAt: sekarang,
       updatedAt: sekarang,
     );
@@ -115,18 +121,18 @@ class SuratRepository {
       nomorUrut: nomor,
       modeNomor: ModeNomor.otomatis,
       tanggalTerbit: sekarang,
-      nama: asal.nama,
-      pekerjaan: asal.pekerjaan,
-      alamat: asal.alamat,
-      noKtp: asal.noKtp,
-      nomorPolisi: asal.nomorPolisi,
-      merekKendaraan: asal.merekKendaraan,
-      jenisKendaraan: asal.jenisKendaraan,
-      nomorRangka: asal.nomorRangka,
-      nomorMesin: asal.nomorMesin,
-      warna: asal.warna,
-      atasNamaKendaraan: asal.atasNamaKendaraan,
-      alamatKendaraan: asal.alamatKendaraan,
+      nama: _kapital(asal.nama),
+      pekerjaan: _kapital(asal.pekerjaan),
+      alamat: _kapital(asal.alamat),
+      noKtp: _kapital(asal.noKtp),
+      nomorPolisi: _kapital(asal.nomorPolisi),
+      merekKendaraan: _kapital(asal.merekKendaraan),
+      jenisKendaraan: _kapital(asal.jenisKendaraan),
+      nomorRangka: _kapital(asal.nomorRangka),
+      nomorMesin: _kapital(asal.nomorMesin),
+      warna: _kapital(asal.warna),
+      atasNamaKendaraan: _kapital(asal.atasNamaKendaraan),
+      alamatKendaraan: _kapital(asal.alamatKendaraan),
       createdAt: sekarang,
       updatedAt: sekarang,
     );

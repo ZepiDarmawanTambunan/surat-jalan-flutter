@@ -238,4 +238,33 @@ void main() {
       findsOneWidget,
     );
   });
+
+  testWidgets('ketikan huruf kecil langsung menjadi HURUF BESAR di form',
+      (tester) async {
+    await tester.pumpWidget(bungkus());
+    await tester.pumpAndSettle();
+
+    Finder kolom(String label) => find.ancestor(
+          of: find.text(label),
+          matching: find.byType(TextField),
+        );
+
+    await tester.enterText(kolom('Nama *'), 'yang ping ping');
+    await tester.enterText(kolom('a. Nomor Polisi'), 'bk 1517 xe');
+    await tester.enterText(kolom('f. Warna'), 'putih metalik');
+    await tester.pump();
+
+    expect(
+      tester.widget<TextField>(kolom('Nama *')).controller!.text,
+      'YANG PING PING',
+    );
+    expect(
+      tester.widget<TextField>(kolom('a. Nomor Polisi')).controller!.text,
+      'BK 1517 XE',
+    );
+    expect(
+      tester.widget<TextField>(kolom('f. Warna')).controller!.text,
+      'PUTIH METALIK',
+    );
+  });
 }
