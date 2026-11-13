@@ -155,14 +155,14 @@ void main() {
     await File('/tmp/contoh_sjj_qr_logo.pdf').writeAsBytes(bytes);
   });
 
-  // Regresi QR ter-crop: dulu QR 66 pt diletakkan sebagai Positioned
-  // di Stack kop yang tingginya hanya setinggi blok teks (±52 pt),
-  // sehingga bagian bawah QR terpotong oleh Overflow.clip bawaan
-  // Stack. Sekarang kotak QR (QR + quiet zone) adalah anak biasa
-  // yang menentukan tinggi kop, jadi ukurannya harus konsisten dan
+  // Geometri mengikuti berkas DOCX asli surat ini (extent gambar
+  // di document.xml, terverifikasi dari render dokumen aslinya):
+  // kotak QR 68,2 pt di kanan atas kop dengan quiet zone; garis
+  // kop 224,4 pt berakhir sebelum logo Polri; cap 140,9 pt di
+  // belakang teks; ttd menumpang sisi kanan cap di lapisan depan.
   // PDF SJJ harus tetap tepat satu halaman.
-  test('kotak QR kop: ukuran konsisten, ada quiet zone, SJJ tetap '
-      'satu halaman', () async {
+  test('geometri DOCX: QR, garis kop, logo, cap & ttd konsisten, '
+      'SJJ tetap satu halaman', () async {
     expect(PdfService.bantalanQr, greaterThan(0));
     expect(
       PdfService.ukuranKotakQr,
@@ -174,17 +174,27 @@ void main() {
     // koreksi error level tinggi.
     expect(PdfService.ukuranLencanaQr, greaterThan(0));
     expect(PdfService.ukuranLencanaQr, lessThan(PdfService.ukuranQr / 2));
-    // Susunan kop mengikuti foto acuan asli: logo Polri lebih besar
-    // dari 46 pt lama dan ada jarak kop -> judul yang terukur
-    // (alamat ±80 pt, judul ±100 pt dari atas halaman).
-    expect(PdfService.ukuranLogoPolri, greaterThan(46));
-    expect(PdfService.jarakKopKeJudul, greaterThan(6));
-    // Garis kop tetap selebar blok teks (panjang penuh, tidak
-    // dipendekkan); yang digeser adalah logo Polri — sedikit saja
-    // (8–15 pt) agar tepi kirinya tidak menempel ujung garis kop.
-    expect(PdfService.lebarGarisKop, PdfService.lebarBlokKop);
-    expect(PdfService.geserLogoPolriKanan, greaterThanOrEqualTo(8));
-    expect(PdfService.geserLogoPolriKanan, lessThanOrEqualTo(15));
+    // Kotak QR utuh di dalam halaman, di kanan atas.
+    expect(
+      PdfService.qrKiri + PdfService.ukuranKotakQr,
+      lessThan(595.28),
+    );
+    // Garis kop berakhir sebelum logo Polri (tidak menempel logo).
+    expect(
+      PdfService.kopGarisKiri + PdfService.kopGarisLebar,
+      lessThan(PdfService.logoPolriKiri),
+    );
+    expect(PdfService.logoPolriLebar, greaterThan(46));
+    // Cap besar asli; ttd menumpang sisi kanan cap.
+    expect(PdfService.ukuranCap, greaterThan(140));
+    expect(
+      PdfService.ttdKiri,
+      lessThan(PdfService.capKiri + PdfService.ukuranCap),
+    );
+    expect(
+      PdfService.ttdKiri + PdfService.ttdLebar,
+      greaterThan(PdfService.capKiri + PdfService.ukuranCap),
+    );
 
     final bytes = await service.buatPdf(
       contoh(VarianSurat.sjj),

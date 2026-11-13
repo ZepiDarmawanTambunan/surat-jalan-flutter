@@ -10,11 +10,74 @@ import '../models/pengaturan.dart';
 import '../models/surat.dart';
 
 /// Pembuat dokumen PDF Surat Keterangan Ditlantas Polda Sumut (A4, 1 halaman).
+///
+/// Tata letak mengikuti BERKAS DOCX ASLI surat ini (SIJ_BARCODE_MISRAYA)
+/// seteliti mungkin: font Arial (dipakai Helvetica bawaan paket `pdf`,
+/// metriknya sama dengan Arial), ukuran & posisi teks terukur dari
+/// render dokumen aslinya, dan aset gambar (watermark, logo Polri,
+/// cap, tanda tangan) diambil langsung dari berkas DOCX tersebut.
+/// Isian surat tetap dinamis dari data [Surat] & [Pengaturan].
 class PdfService {
   static const _hitam = PdfColor.fromInt(0xff000000);
-  static const _merah = PdfColor.fromInt(0xffc00000);
+
+  /// Merah catatan kaki: merah murni FF0000 seperti dokumen asli.
+  static const _merah = PdfColor.fromInt(0xffff0000);
   static const _ungu = PdfColor.fromInt(0xff5b2d8e);
   static const _abuWatermark = PdfColor.fromInt(0xfff0f0f0);
+
+  // ---------------------------------------------------------------------------
+  // Ukuran tata letak (pt, dari tepi kiri/atas halaman A4 595,28 x 841,89),
+  // terukur dari render berkas DOCX asli.
+  // ---------------------------------------------------------------------------
+
+  /// Garis pembagi kop: dari x 26,4 selebar 224,4 pada y ±70,3 —
+  /// di antara baris "DIREKTORAT LALU LINTAS" dan alamat.
+  static const double kopGarisKiri = 26.4;
+  static const double kopGarisAtas = 69.8;
+  static const double kopGarisLebar = 224.4;
+
+  /// Kotak logo Polri di kop (gambar aslinya 500x490).
+  static const double logoPolriKiri = 263.6;
+  static const double logoPolriAtas = 40.1;
+  static const double logoPolriLebar = 52.7;
+  static const double logoPolriTinggi = 51.4;
+
+  /// Kotak QR SJJ lengkap (termasuk zona heningnya).
+  static const double qrKiri = 475.2;
+  static const double qrAtas = 30.7;
+  static const double ukuranKotakQr = 68.2;
+
+  /// Bantalan putih (quiet zone) di sekeliling modul QR (pt per sisi).
+  static const double bantalanQr = 2.7;
+
+  /// Ukuran modul QR itu sendiri (pt, tanpa bantalan).
+  static const double ukuranQr = ukuranKotakQr - bantalanQr * 2;
+
+  /// Diameter lencana BULAT berisi logo Ditlantas di tengah QR (pt),
+  /// seperti barcode instansi pada umumnya. Menutup ±7% luas QR —
+  /// jauh di bawah daya pulih koreksi error level tingginya.
+  static const double ukuranLencanaQr = 20;
+
+  /// Kotak cap (stempel) asli: 140,9 x 140,9 pt di kiri blok tanda
+  /// tangan, digambar DI BELAKANG teks (di dokumen asli cap memang
+  /// berada di belakang teks nama, dan tanda tangan di depannya).
+  /// Ukuran & posisi dari extent gambar di document.xml DOCX,
+  /// terverifikasi dari bbox tinta render dokumen aslinya.
+  static const double capKiri = 292.2;
+  static const double capAtas = 686.8;
+  static const double ukuranCap = 140.9;
+
+  /// Kotak tanda tangan asli: 93,1 x 68,7 pt (extent gambar di
+  /// document.xml DOCX), digambar paling depan menumpang sisi
+  /// kanan cap — seperti dokumen aslinya.
+  static const double ttdKiri = 383.2;
+  static const double ttdAtas = 712.5;
+  static const double ttdLebar = 93.1;
+  static const double ttdTinggi = 68.7;
+
+  /// Tepi kiri & kanan kolom isi surat.
+  static const double isiKiri = 62.7;
+  static const double isiKanan = 49.3;
 
   /// Nama berkas unduhan/bagikan, mis. surat-keterangan-001-xi-2026.pdf
   String namaBerkas(Surat surat) {
@@ -32,7 +95,7 @@ class PdfService {
 
   /// Membuat PDF. [aset] adalah gambar aktif (bawaan/unggahan); bila
   /// null atau ada yang kosong, elemen terkait jatuh ke gambar vektor/
-  /// teks cadangan seperti versi sebelumnya.
+  /// teks cadangan.
   Future<Uint8List> buatPdf(
     Surat surat,
     Pengaturan pengaturan, {
@@ -46,24 +109,24 @@ class PdfService {
       pw.Page(
         pageTheme: pw.PageTheme(
           pageFormat: PdfPageFormat.a4,
-          margin: const pw.EdgeInsets.fromLTRB(52, 30, 52, 26),
+          margin: pw.EdgeInsets.zero,
           buildBackground: (_) => _watermark(aset),
         ),
-        build: (_) => _isiSurat(surat, pengaturan, aset),
+        build: (_) => _halaman(surat, pengaturan, aset),
       ),
     );
     return doc.save();
   }
 
   // ---------------------------------------------------------------------------
-  // Latar & lambang
+  // Latar
   // ---------------------------------------------------------------------------
 
   pw.Widget _watermark(AsetDokumen? aset) {
     final bg = aset?.bgWatermark;
     if (bg != null) {
-      // Gambar latar penuh halaman (sudah memuat pola teks + lambang
-      // Ditlantas besar di tengah, jadi tidak ditambah watermark lain).
+      // Gambar latar penuh halaman dari dokumen asli (pola teks
+      // "DIT LANTAS POLDA SUMUT" + lambang Ditlantas besar).
       return pw.FullPage(
         ignoreMargins: true,
         child: pw.Image(
@@ -99,169 +162,112 @@ class PdfService {
     );
   }
 
-  pw.Widget _lambang(AsetDokumen? aset) {
-    final logo = aset?.logoPolri;
-    if (logo != null) {
-      return pw.Image(
-        pw.MemoryImage(logo),
-        width: ukuranLogoPolri,
-        height: ukuranLogoPolri,
-        fit: pw.BoxFit.contain,
-      );
-    }
-    return pw.SizedBox(
-      width: 50,
-      height: 54,
-      child: pw.CustomPaint(
-        size: const PdfPoint(50, 54),
-        painter: gambarPerisai,
-      ),
-    );
-  }
-
   // ---------------------------------------------------------------------------
-  // Isi surat
+  // Halaman: tumpukan lapisan sesuai urutan gambar dokumen asli —
+  // watermark (latar) → cap → kop & QR → isi → blok tanda tangan &
+  // catatan → tanda tangan paling depan.
   // ---------------------------------------------------------------------------
 
-  pw.Widget _isiSurat(Surat surat, Pengaturan pengaturan, AsetDokumen? aset) {
-    const gayaDasar = pw.TextStyle(fontSize: 10.5);
-    final tebal = pw.TextStyle(
-      fontSize: 10.5,
-      fontWeight: pw.FontWeight.bold,
-    );
-    final tebalKecil = pw.TextStyle(
-      fontSize: 9.5,
-      fontWeight: pw.FontWeight.bold,
-    );
-
-    return pw.Column(
-      crossAxisAlignment: pw.CrossAxisAlignment.start,
+  pw.Widget _halaman(Surat surat, Pengaturan pengaturan, AsetDokumen? aset) {
+    return pw.Stack(
+      overflow: pw.Overflow.visible,
       children: [
-        _kop(surat, pengaturan, aset),
-        // Jarak kop -> judul diukur dari foto acuan asli: alamat
-        // berakhir ±80 pt dan judul mulai ±100 pt dari atas halaman.
-        pw.SizedBox(height: jarakKopKeJudul),
-        pw.Center(
-          child: pw.Text(
-            'SURAT KETERANGAN',
-            style: pw.TextStyle(
-              fontSize: 14,
-              fontWeight: pw.FontWeight.bold,
-              decoration: pw.TextDecoration.underline,
+        // Penentu ukuran tumpukan: seluruh halaman.
+        pw.Container(
+          width: PdfPageFormat.a4.width,
+          height: PdfPageFormat.a4.height,
+        ),
+        // 1) Cap di belakang teks (seperti dokumen asli).
+        if (aset?.logoCap != null)
+          pw.Positioned(
+            left: capKiri,
+            top: capAtas,
+            child: pw.Image(
+              pw.MemoryImage(aset!.logoCap!),
+              width: ukuranCap,
+              height: ukuranCap,
+              fit: pw.BoxFit.contain,
+            ),
+          )
+        else
+          pw.Positioned(
+            left: capKiri + 6,
+            top: capAtas + 6,
+            child: _stempelTeks(),
+          ),
+        // 2) Kop: teks, garis, logo, QR.
+        ..._kop(surat, pengaturan, aset),
+        // 3) Isi surat (judul s.d. keperluan).
+        pw.Positioned(
+          left: 0,
+          right: 0,
+          top: 99,
+          child: _isiSurat(surat),
+        ),
+        // 4) Blok tanda tangan (teks) & nama penandatangan.
+        pw.Positioned(
+          left: 314.3,
+          top: 655.2,
+          child: pw.SizedBox(
+            width: 239.8,
+            child: _blokTandaTangan(surat, pengaturan),
+          ),
+        ),
+        pw.Positioned(
+          left: 330,
+          top: 769.5,
+          child: pw.SizedBox(
+            width: 224,
+            child: pw.RichText(
+            textAlign: pw.TextAlign.center,
+            text: pw.TextSpan(
+              children: [
+                pw.TextSpan(
+                  text: pengaturan.namaPenandatangan,
+                  style: pw.TextStyle(
+                    fontSize: 11,
+                    fontWeight: pw.FontWeight.bold,
+                    decoration: pw.TextDecoration.underline,
+                  ),
+                ),
+                pw.TextSpan(
+                  text: ' ${pengaturan.pangkatNrp}',
+                  style: pw.TextStyle(
+                    fontSize: 11,
+                    fontWeight: pw.FontWeight.bold,
+                  ),
+                ),
+              ],
+            ),
             ),
           ),
         ),
-        pw.SizedBox(height: 1),
-        pw.Center(
-          child: pw.Text(
-            'Nomor: ${surat.nomorTampil}',
-            style: pw.TextStyle(fontSize: 11, fontWeight: pw.FontWeight.bold),
-          ),
+        // 5) Catatan kaki merah di kiri bawah.
+        pw.Positioned(
+          left: 30,
+          top: 729.8,
+          child: pw.SizedBox(width: 277, child: _catatan()),
         ),
-        pw.SizedBox(height: 7),
-
-        // 1. Dasar
-        pw.Text('1. Dasar :', style: tebal),
-        _itemHuruf(
-          'a',
-          'Undang-Undang Republik Indonesia No. 2 Tahun 2002, tentang '
-          'Kepolisian Negara Republik Indonesia, pasal 14 ayat (1) huruf K '
-          'dan pasal 15 ayat (1) huruf K.',
-        ),
-        _itemHuruf(
-          'b',
-          'Undang-Undang Republik Indonesia No. 22 tahun 2009, tentang Lalu '
-          'Lintas dan angkutan jalan, pasal 71. Perihal kewajiban pemilik '
-          'kendaraan bermotor melapor kepada Polri.',
-        ),
-        _itemHuruf(
-          'c',
-          'PP. No. 80 Tahun 2012 mengatur tata cara pemeriksaan kendaraan '
-          'bermotor di jalan dan penindakan pelanggaran lalu lintas dan '
-          'angkutan jalan',
-        ),
-        pw.SizedBox(height: 4),
-
-        // 2. Pemohon & kendaraan
-        pw.Text(
-          '2. Telah datang ke Subdit Gakkum Ditlantas Polda Sumut :',
-          style: tebal,
-        ),
-        _barisData('Nama', surat.nama, tebal),
-        _barisData('Pekerjaan', surat.pekerjaan, tebal),
-        _barisData('Alamat', surat.alamat, tebal),
-        _barisData('No. Ktp', surat.noKtp, tebal),
-        pw.SizedBox(height: 3),
-        pw.Padding(
-          padding: const pw.EdgeInsets.only(left: 16),
-          child: pw.Text(
-            'Melaporkan / menerangkan Identitas Kendaraan Bermotor:',
-            style: gayaDasar,
-          ),
-        ),
-        _barisData('a. Nomor Polisi', surat.nomorPolisi, tebal),
-        _barisData('b. Merek Kendaraan', surat.merekKendaraan, tebal),
-        _barisData('c. Jenis Kendaraan', surat.jenisKendaraan, tebal),
-        _barisData('d. Nomor Rangka', surat.nomorRangka, tebal),
-        _barisData('e. Nomor Mesin', surat.nomorMesin, tebal),
-        _barisData('f. Warna', surat.warna, tebal),
-        _barisData('g. Atas Nama Kendaraan', surat.atasNamaKendaraan, tebal),
-        _barisData('h. Alamat Kendaraan', surat.alamatKendaraan, tebal),
-        pw.SizedBox(height: 3),
-        pw.Padding(
-          padding: const pw.EdgeInsets.only(left: 16),
-          child: pw.Text(
-            'Bahwa Kendaraan Bermotor tersebut di atas :',
-            style: gayaDasar,
-          ),
-        ),
-        _itemHuruf('a', 'Bukti registrasi (STNK) hilang atau rusak;'),
-        _itemHuruf(
-          'b',
-          'Spesifikasi teknis atau fungsi kendaraan bermotor diubah;',
-        ),
-        _itemHuruf('c', 'Kepemilikan kendaraan bermotor beralih; atau'),
-        _itemHuruf(
-          'd',
-          'Kendaraan bermotor digunakan secara terus menerus lebih dari 3 '
-          '(tiga) bulan diluar wilayah Kendaraan registrasi.',
-        ),
-        pw.SizedBox(height: 4),
-
-        // 3. Keperluan
-        pw.Text('3. Diberikan surat keterangan untuk ;', style: tebal),
-        _barisKeperluan(tebal),
-        _itemHuruf(
-          'b',
-          'Surat keterangan ini berlaku 1 bulan sejak tanggal dikeluarkan.',
-        ),
-        _itemHuruf(
-          'c',
-          'Surat keterangan ini tidak dapat digunakan untuk pelanggaran/'
-          'kejahatan, pelaku tindak pidana, nopol palsu, nopol ganda, '
-          'curanmor dan tindak pidana lainnya.',
-        ),
-        _itemHuruf(
-          'd',
-          'Surat keterangan ini berlaku di wilayah hukum Polda Sumatera '
-          'Utara.',
-        ),
-        pw.SizedBox(height: 6),
-
-        // Bawah: catatan (kiri) & tanda tangan (kanan)
-        pw.Row(
-          crossAxisAlignment: pw.CrossAxisAlignment.start,
-          children: [
-            pw.SizedBox(width: 218, child: _catatan()),
-            pw.SizedBox(width: 14),
-            pw.Expanded(
-              child: _blokTandaTangan(surat, pengaturan, tebalKecil, aset),
+        // 6) Tanda tangan paling depan, menumpang sisi kanan cap —
+        // persis susunan dokumen aslinya.
+        if (aset?.ttd != null)
+          pw.Positioned(
+            left: ttdKiri,
+            top: ttdAtas,
+            child: pw.Image(
+              pw.MemoryImage(aset!.ttd!),
+              width: ttdLebar,
+              height: ttdTinggi,
+              fit: pw.BoxFit.contain,
             ),
-          ],
-        ),
+          ),
       ],
     );
   }
+
+  // ---------------------------------------------------------------------------
+  // Kop
+  // ---------------------------------------------------------------------------
 
   /// Baris-baris teks kop surat (dipakai PDF dan diuji langsung).
   /// Daerah & alamat mengikuti pengaturan.
@@ -272,181 +278,98 @@ class PdfService {
         pengaturan.alamatKantor.trim(),
       ];
 
-  /// Lebar blok teks kop di sisi kiri halaman (pt). Teks di dalam blok
-  /// rata tengah terhadap blok ini — bukan terhadap halaman. Lebar ini
-  /// dipilih (seperti dokumen asli) agar baris terpanjang kop berakhir
-  /// sebelum lambang Polri di tengah halaman, tanpa bertabrakan.
-  static const double lebarBlokKop = 220;
+  /// Kop surat dokumen asli: empat baris teks Arial tebal 9 pt
+  /// (alamat 8 pt) di kiri atas — di dokumen aslinya teks kop
+  /// direntangkan horizontal ±1,2x, ditiru di sini dengan
+  /// `letterSpacing` — garis pembagi di bawah baris ketiga, logo
+  /// Polri di tengah, dan QR khusus SJJ di kanan atas.
+  List<pw.Widget> _kop(Surat surat, Pengaturan pengaturan, AsetDokumen? aset) {
+    final baris = barisKop(pengaturan);
+    pw.Widget teks(double kiri, double atas, String isi, pw.TextStyle gaya) =>
+        pw.Positioned(left: kiri, top: atas, child: pw.Text(isi, style: gaya));
+    final tebal9 = pw.TextStyle(
+      fontSize: 9,
+      fontWeight: pw.FontWeight.bold,
+      letterSpacing: 1.0,
+    );
+    return [
+      teks(25.9, 28.5, baris[0], tebal9),
+      teks(
+        66.0,
+        42.6,
+        baris[1],
+        pw.TextStyle(
+          fontSize: 9,
+          fontWeight: pw.FontWeight.bold,
+          letterSpacing: 1.2,
+        ),
+      ),
+      teks(
+        68.9,
+        57.2,
+        baris[2],
+        pw.TextStyle(
+          fontSize: 9,
+          fontWeight: pw.FontWeight.bold,
+          letterSpacing: 1.2,
+        ),
+      ),
+      // Garis pembagi kop, tepat di antara baris direktorat & alamat.
+      pw.Positioned(
+        left: kopGarisKiri,
+        top: kopGarisAtas,
+        child: pw.Container(
+          width: kopGarisLebar,
+          height: 1.1,
+          color: _hitam,
+        ),
+      ),
+      teks(
+        58.8,
+        71.2,
+        baris[3].toUpperCase(),
+        pw.TextStyle(fontSize: 8, letterSpacing: 0.85),
+      ),
+      // Logo Polri.
+      pw.Positioned(
+        left: logoPolriKiri,
+        top: logoPolriAtas,
+        child: _lambang(aset),
+      ),
+      // QR khusus SJJ di kanan atas.
+      if (surat.varian.denganBarcode)
+        pw.Positioned(
+          left: qrKiri,
+          top: qrAtas,
+          child: _qrDenganLogo(surat, aset),
+        ),
+    ];
+  }
 
-  /// Lebar garis pembagi kop (pt): selebar blok teks, sesuai
-  /// panjang teks kop-nya. Garis ini TIDAK dipendekkan untuk
-  /// menghindari logo — yang digeser adalah logonya (lihat
-  /// [geserLogoPolriKanan]), sesuai permintaan pemilik dokumen.
-  static const double lebarGarisKop = lebarBlokKop;
-
-  /// Geser logo Polri ke kanan (pt) dari tengah halaman. Sedikit
-  /// saja: tanpa geser, tepi kiri logo (52 pt di tengah halaman)
-  /// jatuh tepat di ujung garis kop 220 pt sehingga garis MENEMPEL
-  /// ke logo (jarak terukur 0,4 pt). Geser 10 pt memberi jarak
-  /// ±9,5 pt — cukup tidak kena, dan logo tetap tampak di tengah
-  /// secara proporsional.
-  static const double geserLogoPolriKanan = 10;
-
-  /// Blok teks kop: menempel di sisi kiri halaman, setiap baris teks
-  /// RATA TENGAH di dalam blok (perataan teks ≠ posisi blok).
-  pw.Widget _blokTeksKop(List<String> baris) {
-    pw.Widget teks(String isi, pw.TextStyle gaya) => pw.Text(
-          isi,
-          style: gaya,
-          textAlign: pw.TextAlign.center,
-        );
+  pw.Widget _lambang(AsetDokumen? aset) {
+    final logo = aset?.logoPolri;
+    if (logo != null) {
+      return pw.Image(
+        pw.MemoryImage(logo),
+        width: logoPolriLebar,
+        height: logoPolriTinggi,
+        fit: pw.BoxFit.contain,
+      );
+    }
     return pw.SizedBox(
-      width: lebarBlokKop,
-      child: pw.Column(
-        crossAxisAlignment: pw.CrossAxisAlignment.stretch,
-        children: [
-          teks(
-            baris[0],
-            pw.TextStyle(fontSize: 10, fontWeight: pw.FontWeight.bold),
-          ),
-          teks(
-            baris[1],
-            pw.TextStyle(fontSize: 10, fontWeight: pw.FontWeight.bold),
-          ),
-          teks(
-            baris[2],
-            pw.TextStyle(fontSize: 12, fontWeight: pw.FontWeight.bold),
-          ),
-          // Garis bawah kop: selebar [lebarGarisKop] (= blok teks)
-          // dari margin kiri, bukan selebar halaman, tepat di antara
-          // baris direktorat dan alamat — seperti dokumen asli.
-          // Alamat berada di bawah garis.
-          pw.SizedBox(height: 1.5),
-          pw.Align(
-            alignment: pw.Alignment.centerLeft,
-            child: pw.Container(
-              width: lebarGarisKop,
-              height: 1.2,
-              color: _hitam,
-            ),
-          ),
-          pw.SizedBox(height: 1.5),
-          teks(baris[3], const pw.TextStyle(fontSize: 8.5)),
-        ],
+      width: logoPolriLebar,
+      height: logoPolriTinggi,
+      child: pw.CustomPaint(
+        size: const PdfPoint(logoPolriLebar, logoPolriTinggi),
+        painter: gambarPerisai,
       ),
     );
   }
 
-  /// Ukuran QR SJJ itu sendiri (pt, tanpa bantalan).
-  static const double ukuranQr = 66;
-
-  /// Bantalan putih (quiet zone) di sekeliling QR (pt per sisi). QR
-  /// yang menempel persis ke tepi layout mudah terlihat terpotong dan
-  /// sulit dipindai, jadi modul QR tidak pernah menyentuh tepi kotak.
-  static const double bantalanQr = 5;
-
-  /// Ukuran kotak QR lengkap dengan quiet zone-nya (pt). Di kop,
-  /// kotak ini MENGAMBANG sebagai Positioned pada Stack yang
-  /// overflow-nya visible (lihat [_kop]), jadi ukurannya tidak
-  /// menggelembungkan tinggi pita kop dan tidak ada sisi QR yang
-  /// terpotong.
-  static const double ukuranKotakQr = ukuranQr + bantalanQr * 2;
-
-  /// Ukuran logo Polri di kop (pt). Diukur dari foto acuan asli:
-  /// inti emas lambang ±48 pt — sebelumnya 46 pt untuk seluruh
-  /// gambar sehingga lambang tampil lebih kecil dari acuan.
-  static const double ukuranLogoPolri = 52;
-
-  /// Geser turun logo Polri dari atas pita kop (pt). Di foto acuan,
-  /// pusat lambang berada ±62 pt dari atas halaman (±32 pt dari
-  /// atas kop) — sedikit di bawah pusat blok teks kop, bukan tepat
-  /// di pusat pita kop.
-  static const double geserLogoKop = 6;
-
-  /// Jarak dari bawah blok teks kop ke judul 'SURAT KETERANGAN'
-  /// (pt). Di foto acuan: alamat berakhir ±80 pt, judul mulai
-  /// ±100 pt dari atas halaman.
-  static const double jarakKopKeJudul = 18;
-
-  /// Diameter lencana BULAT berisi logo Ditlantas di tengah QR (pt).
-  /// Seperti barcode instansi pada umumnya, logonya duduk di dalam
-  /// lingkaran putih — bukan petak putih persegi — supaya modul QR
-  /// di sudut-sudut petak lama kembali terlihat melingkari logo.
-  /// Diameter ini menutup ±7% luas QR, jauh di bawah daya pulih
-  /// koreksi error level tinggi QR-nya.
-  static const double ukuranLencanaQr = 20;
-
-  /// Kop surat seperti dokumen asli: blok teks di sisi KIRI halaman
-  /// (teksnya rata tengah di dalam blok, dengan garis bawah selebar
-  /// blok di antara baris direktorat dan alamat), logo Polri tepat di
-  /// TENGAH halaman, dan QR khusus SJJ di kanan atas dengan logo
-  /// Ditlantas di tengahnya, seperti barcode instansi.
-  ///
-  /// Susunan Stack-nya disengaja begini (gabungan perbaikan QR
-  /// ter-crop + penyesuaian jarak terhadap foto acuan asli):
-  /// tinggi pita kop ditentukan HANYA oleh blok teks (±52 pt), sama
-  /// seperti acuan (blok teks ±31–80 pt dari atas halaman). Kotak QR
-  /// 76 pt dan logo Polri diletakkan sebagai Positioned yang
-  /// mengambang, dan Stack memakai `overflow: visible` — tanpa itu,
-  /// Stack paket `pdf` bawaan-nya memotong (Overflow.clip) anak yang
-  /// meluber sehingga bagian bawah QR dulu terpotong; dengan
-  /// visible, QR tampil utuh meluber ke area kosong di kanan bawah
-  /// kop (di acuan pun QR berakhir ±97 pt, di bawah blok teks).
-  /// Kotak QR di dalam Row penentu tinggi pernah dicoba, tapi pita
-  /// kop jadi 76 pt sehingga logo dan judul terdorong ±13 pt lebih
-  /// jauh dari acuan — susunan mengambang ini yang cocok.
-  /// Logo Polri: di tengah halaman secara horizontal, digeser turun
-  /// [geserLogoKop] agar pusatnya sejajar acuan (±62 pt).
-  pw.Widget _kop(Surat surat, Pengaturan pengaturan, AsetDokumen? aset) {
-    final baris = barisKop(pengaturan);
-    return pw.Stack(
-      overflow: pw.Overflow.visible,
-      children: [
-        // Lapisan dasar (satu-satunya penentu tinggi pita kop):
-        // blok teks kiri + ruang kosong tengah & kanan.
-        pw.Row(
-          crossAxisAlignment: pw.CrossAxisAlignment.start,
-          children: [
-            _blokTeksKop(baris),
-            pw.Expanded(child: pw.SizedBox()),
-          ],
-        ),
-        // Logo Polri mengambang: tengah horizontal halaman digeser
-        // sedikit ke kanan ([geserLogoPolriKanan], lewat left =
-        // 2x geser agar pusatnya bergeser tepat sebesar itu) supaya
-        // tepi kirinya tidak kena ujung garis kop; pusat
-        // vertikalnya ±62 pt dari atas halaman seperti acuan.
-        pw.Positioned(
-          left: geserLogoPolriKanan * 2,
-          right: 0,
-          top: geserLogoKop,
-          child: pw.Center(child: _lambang(aset)),
-        ),
-        // QR khusus SJJ mengambang di kanan atas; meluber ke bawah
-        // melewati tinggi pita kop tanpa terpotong (overflow
-        // visible) dan tanpa menggeser judul di bawahnya.
-        if (surat.varian.denganBarcode)
-          pw.Positioned(
-            right: 0,
-            top: 0,
-            child: _qrDenganLogo(surat, aset),
-          ),
-        // TIDAK ada garis selebar halaman di bawah kop — satu-satunya
-        // garis kop adalah garis di dalam blok teks kiri (lihat
-        // _blokTeksKop), sesuai dokumen asli.
-      ],
-    );
-  }
-
   /// QR code SJJ dengan koreksi error TINGGI dan logo Ditlantas kecil
-  /// di dalam lencana putih BULAT (lingkaran) di tengahnya — tetap
-  /// terbaca pemindai walau bagian tengah tertutup logo, seperti
-  /// barcode instansi pada umumnya.
-  ///
-  /// QR dibungkus kotak putih sebesar [ukuranKotakQr]: bantalan putih
-  /// di keempat sisi adalah quiet zone wajib QR sekaligus penutup
-  /// watermark di belakangnya, jadi tidak ada sisi QR yang menempel
-  /// atau terpotong tepi layout.
+  /// di dalam lencana putih BULAT di tengahnya — tetap terbaca
+  /// pemindai walau bagian tengah tertutup logo, seperti barcode
+  /// instansi pada umumnya (dan seperti QR pada dokumen aslinya).
   pw.Widget _qrDenganLogo(Surat surat, AsetDokumen? aset) {
     final qr = pw.BarcodeWidget(
       color: _hitam,
@@ -469,9 +392,6 @@ class PdfService {
               alignment: pw.Alignment.center,
               children: [
                 qr,
-                // Lencana bulat: lingkaran putih + logo Ditlantas
-                // di tengahnya (logo diperkecil di dalam lingkaran
-                // agar sayap lambangnya tidak menyentuh tepi bulat).
                 pw.Container(
                   width: ukuranLencanaQr,
                   height: ukuranLencanaQr,
@@ -498,38 +418,313 @@ class PdfService {
     );
   }
 
-  pw.Widget _barisData(String label, String nilai, pw.TextStyle gayaNilai) {
+  // ---------------------------------------------------------------------------
+  // Isi surat
+  // ---------------------------------------------------------------------------
+
+  static const _gayaIsi = pw.TextStyle(fontSize: 12.5);
+  static const _gayaIsiKecil = pw.TextStyle(fontSize: 12);
+
+  static const _gayaKecil = pw.TextStyle(fontSize: 11.5);
+
+  /// Baris nomor surat mengikuti pola spasi dokumen asli:
+  /// "Nomor:   /   1025  /   XI   / 2026/ LANTAS".
+  String _teksNomor(Surat surat) {
+    if (surat.modeNomor == ModeNomor.manual) {
+      return 'Nomor: ${surat.nomorTampil}';
+    }
+    final urut = surat.nomorUrut.toString().padLeft(3, '0');
+    final romawi = keRomawi(surat.tanggalTerbit.month);
+    return 'Nomor:   /   $urut  /   $romawi   / ${surat.tanggalTerbit.year}/ '
+        'LANTAS';
+  }
+
+  pw.Widget _isiSurat(Surat surat) {
+    return pw.Column(
+      crossAxisAlignment: pw.CrossAxisAlignment.start,
+      children: [
+        pw.Padding(
+          padding: const pw.EdgeInsets.only(top: 2),
+          child: pw.Center(
+            child: pw.Text(
+              'SURAT KETERANGAN',
+            style: pw.TextStyle(
+              fontSize: 15,
+              letterSpacing: 3.1,
+              decoration: pw.TextDecoration.underline,
+              ),
+            ),
+          ),
+        ),
+        pw.Center(
+          child: pw.Text(
+            _teksNomor(surat),
+            style: pw.TextStyle(
+              fontSize: 11,
+              fontWeight: pw.FontWeight.bold,
+              letterSpacing: 0.2,
+            ),
+          ),
+        ),
+        pw.SizedBox(height: 7),
+
+        // 1. Dasar
+        _kepalaBagian('1.', 'Dasar :'),
+        pw.SizedBox(height: 3.3),
+        _itemHuruf(
+          'a',
+          'Undang - Undang Republik Indonesia No. 2 Tahun 2002, tentang '
+          'Kepolisian Negara Republik Indonesia, pasal 14 ayat (1) huruf K '
+          'dan pasal 15 ayat (1) huruf K.',
+          rata: pw.TextAlign.justify,
+        ),
+        _itemHuruf(
+          'b',
+          'Undang - Undang Republik Indonesia No. 22 tahun 2009, tentang '
+          'Lalu Lintas dan angkutan jalan, pasal 71. Perihal kewajiban '
+          'pemilik kendaraan bermotor melapor kepada Polri.',
+          rata: pw.TextAlign.justify,
+        ),
+        pw.SizedBox(height: 0.5),
+        _itemHuruf(
+          'c',
+          'PP. No. 80 Tahun 2012 mengatur tata cara pemeriksaan kenderaan '
+          'bermotor di jalan dan penindakan pelanggaran lalu lintas dan '
+          'angkutan jalan',
+          rata: pw.TextAlign.justify,
+        ),
+        pw.SizedBox(height: 4.3),
+
+        // 2. Pemohon & kendaraan
+        _kepalaBagian(
+          '2.',
+          'Telah datang ke Subdit Gakkum Ditlantas Polda Sumut :',
+        ),
+        pw.SizedBox(height: 5.6),
+        _barisData(
+          'Nama',
+          surat.nama,
+          gayaLabel: _gayaIsi,
+          gayaNilai: pw.TextStyle(
+            fontSize: 12.5,
+            fontWeight: pw.FontWeight.bold,
+          ),
+        ),
+        pw.SizedBox(height: 4.5),
+        _barisData(
+          'Pekerjaan',
+          surat.pekerjaan,
+          gayaLabel: _gayaIsiKecil,
+          gayaNilai: _gayaIsiKecil,
+        ),
+        pw.SizedBox(height: 1),
+        _barisData(
+          'Alamat',
+          surat.alamat,
+          gayaLabel: _gayaIsiKecil,
+          gayaNilai: _gayaIsiKecil,
+        ),
+        pw.SizedBox(height: 1),
+        _barisData(
+          'No. Ktp',
+          surat.noKtp,
+          gayaLabel: _gayaIsiKecil,
+          gayaNilai: _gayaIsiKecil,
+        ),
+        pw.SizedBox(height: 4.4),
+        pw.Padding(
+          padding: const pw.EdgeInsets.only(left: 81.4),
+          child: pw.Text(
+            'Melaporkan / menerangkan Identitas Kendaraan Bermotor:',
+            style: _gayaIsiKecil,
+          ),
+        ),
+        pw.SizedBox(height: 5),
+        _barisKendaraan('a. Nomor Polisi', surat.nomorPolisi, tebal: true),
+        pw.SizedBox(height: 0.15),
+        _barisKendaraan('b. Merek Kendaraan', surat.merekKendaraan,
+            tebal: true),
+        pw.SizedBox(height: 0.15),
+        _barisKendaraan('c. Jenis Kendaraan', surat.jenisKendaraan,
+            tebal: true),
+        pw.SizedBox(height: 0.15),
+        _barisKendaraan('d. Nomor Rangka', surat.nomorRangka),
+        pw.SizedBox(height: 0.15),
+        _barisKendaraan('e. Nomor Mesin', surat.nomorMesin),
+        pw.SizedBox(height: 0.15),
+        _barisKendaraan('f. Warna', surat.warna),
+        pw.SizedBox(height: 0.15),
+        _barisKendaraan('g. Atas Nama Kendaraan', surat.atasNamaKendaraan,
+            tebal: true),
+        pw.SizedBox(height: 0.15),
+        _barisKendaraan('h. Alamat Kendaraan', surat.alamatKendaraan),
+        pw.SizedBox(height: 3.5),
+        pw.Padding(
+          padding: const pw.EdgeInsets.only(left: 81.4),
+          child: pw.Text(
+            'Bahwa Kendaraan Bermotor tersebut di atas :',
+            style: _gayaIsiKecil,
+          ),
+        ),
+        pw.SizedBox(height: 0.2),
+        _itemHuruf('a', 'Bukti registrasi (STNK) hilang atau rusak;'),
+        pw.SizedBox(height: 0.3),
+        _itemHuruf(
+          'b',
+          'Spesifikasi teknis atau fungsi kendaraan bermotor diubah;',
+        ),
+        pw.SizedBox(height: 0.3),
+        _itemHuruf('c', 'Kepemilikan kendaraan bermotor beralih; atau'),
+        pw.SizedBox(height: 0.3),
+        _itemHuruf(
+          'd',
+          'Kendaraan bermotor digunakan secara terus menerus lebih dari 3 '
+          '(tiga) bulan diluar wilayah Kendaraan registrasi.',
+        ),
+        pw.SizedBox(height: 5),
+
+        // 3. Keperluan
+        pw.Padding(
+          padding: const pw.EdgeInsets.only(left: 81.4),
+          child: pw.Text(
+            '3. Diberikan surat keterangan untuk ;',
+            style: _gayaIsi,
+          ),
+        ),
+        // Pitch baris bagian 3 pada dokumen asli lebih rapat dari
+        // tinggi baris alami font (12,1 & 12,6 pt), jadi kedua baris
+        // ini dibungkus SizedBox penentu tinggi.
+        pw.SizedBox(height: 12.1, child: _barisKeperluan()),
+        pw.SizedBox(
+          height: 12.6,
+          child: _itemHurufKecil(
+            'b',
+            'Surat keterangan ini berlaku 1 bulan sejak tanggal '
+            'dikeluarkan.',
+          ),
+        ),
+        // Butir c pada dokumen asli mengalir di kolom sempit di kiri
+        // blok tanda tangan, dengan jeda baris persis seperti ini
+        // (satu teks multi-baris; spasi awal meniru indentasi
+        // lanjutan aslinya, lineSpacing merapatkan pitch-nya).
+        pw.SizedBox(
+          height: 53.2,
+          child: pw.Padding(
+            padding: const pw.EdgeInsets.only(left: 100.1),
+            child: pw.Text(
+              'c. Surat keterangan ini tidak dapat\n'
+            '    digunakan untuk pelanggaran/\n'
+            '     kejahatan, pelaku tindak pidana,\n'
+            '     nopol palsu, nopol ganda, curanmor\n'
+              '     dan tindak pidana lainnya.',
+              style: const pw.TextStyle(fontSize: 11.5, lineSpacing: -2.3),
+            ),
+          ),
+        ),
+        pw.SizedBox(height: 1),
+        pw.Padding(
+          padding: const pw.EdgeInsets.only(left: 98.1),
+          child: pw.Text(
+            'd. Surat keterangan ini berlaku\n'
+            'di wilayah hukum Polda Sumatera Utara.',
+            style: const pw.TextStyle(fontSize: 11.5, lineSpacing: -2.7),
+          ),
+        ),
+      ],
+    );
+  }
+
+  /// Kepala bagian bernomor ("1. Dasar :", "2. Telah datang ... :"):
+  /// nomor di tepi kiri isi (62,7), teks mulai ±78.
+  pw.Widget _kepalaBagian(String nomor, String teks) {
     return pw.Padding(
-      padding: const pw.EdgeInsets.only(left: 16),
+      padding: const pw.EdgeInsets.only(left: isiKiri, right: isiKanan),
       child: pw.Row(
         crossAxisAlignment: pw.CrossAxisAlignment.start,
         children: [
-          pw.SizedBox(
-            width: 148,
-            child: pw.Text(label, style: const pw.TextStyle(fontSize: 10.5)),
+          pw.SizedBox(width: 15, child: pw.Text(nomor, style: _gayaIsi)),
+          pw.Expanded(child: pw.Text(teks, style: _gayaIsi)),
+        ],
+      ),
+    );
+  }
+
+  /// Butir berhuruf dengan indentasi gantung: huruf di x 100,1,
+  /// teks mulai x 116,1 dan baris lanjutan sejajar x 116,1.
+  pw.Widget _itemHuruf(
+    String huruf,
+    String teks, {
+    pw.TextAlign rata = pw.TextAlign.left,
+  }) {
+    return pw.Padding(
+      padding: const pw.EdgeInsets.only(left: 100.1, right: isiKanan),
+      child: pw.Row(
+        crossAxisAlignment: pw.CrossAxisAlignment.start,
+        children: [
+          pw.SizedBox(width: 16, child: pw.Text('$huruf.', style: _gayaIsi)),
+          pw.Expanded(
+            child: pw.Text(teks, style: _gayaIsi, textAlign: rata),
           ),
-          pw.Text(': ', style: const pw.TextStyle(fontSize: 10.5)),
+        ],
+      ),
+    );
+  }
+
+  pw.Widget _itemHurufKecil(String huruf, String teks) {
+    return pw.Padding(
+      padding: const pw.EdgeInsets.only(left: 100.1, right: isiKanan),
+      child: pw.Row(
+        crossAxisAlignment: pw.CrossAxisAlignment.start,
+        children: [
+          pw.SizedBox(width: 16, child: pw.Text('$huruf.', style: _gayaKecil)),
+          pw.Expanded(child: pw.Text(teks, style: _gayaKecil)),
+        ],
+      ),
+    );
+  }
+
+  /// Baris data pemohon: label mulai x 99,4, tanda ":" di x 243,6,
+  /// nilai mulai x 250,3.
+  pw.Widget _barisData(
+    String label,
+    String nilai, {
+    required pw.TextStyle gayaLabel,
+    required pw.TextStyle gayaNilai,
+  }) {
+    return pw.Padding(
+      padding: const pw.EdgeInsets.only(left: 99.4, right: isiKanan),
+      child: pw.Row(
+        crossAxisAlignment: pw.CrossAxisAlignment.start,
+        children: [
+          pw.SizedBox(width: 144.2, child: pw.Text(label, style: gayaLabel)),
+          pw.Text(':', style: gayaLabel),
+          pw.SizedBox(width: 3.2),
           pw.Expanded(child: pw.Text(nilai, style: gayaNilai)),
         ],
       ),
     );
   }
 
-  pw.Widget _itemHuruf(String huruf, String teks) {
+  /// Baris data kendaraan: label (sudah termasuk huruf a-h) mulai
+  /// x 100,1, tanda ":" di x 243,6, nilai mulai x 250,3.
+  pw.Widget _barisKendaraan(String label, String nilai, {bool tebal = false}) {
     return pw.Padding(
-      padding: const pw.EdgeInsets.only(left: 16),
+      padding: const pw.EdgeInsets.only(left: 100.1, right: isiKanan),
       child: pw.Row(
         crossAxisAlignment: pw.CrossAxisAlignment.start,
         children: [
-          pw.SizedBox(
-            width: 15,
-            child: pw.Text('$huruf.', style: const pw.TextStyle(fontSize: 10.5)),
-          ),
+          pw.SizedBox(width: 143.5, child: pw.Text(label, style: _gayaIsi)),
+          pw.Text(':', style: _gayaIsi),
+          pw.SizedBox(width: 3.2),
           pw.Expanded(
             child: pw.Text(
-              teks,
-              style: const pw.TextStyle(fontSize: 10.5),
-              textAlign: pw.TextAlign.justify,
+              nilai,
+              style: tebal
+                  ? pw.TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: pw.FontWeight.bold,
+                    )
+                  : _gayaIsiKecil,
             ),
           ),
         ],
@@ -537,25 +732,28 @@ class PdfService {
     );
   }
 
-  pw.Widget _barisKeperluan(pw.TextStyle tebal) {
+  /// Butir a bagian 3: "a. Keperluan : <b>Pengurusan ...</b>".
+  pw.Widget _barisKeperluan() {
     return pw.Padding(
-      padding: const pw.EdgeInsets.only(left: 16),
+      padding: const pw.EdgeInsets.only(left: 100.1, right: isiKanan),
       child: pw.Row(
         crossAxisAlignment: pw.CrossAxisAlignment.start,
         children: [
           pw.SizedBox(
-            width: 15,
-            child: pw.Text('a.', style: const pw.TextStyle(fontSize: 10.5)),
+            width: 16,
+            child: pw.Text('a.', style: _gayaKecil),
           ),
           pw.SizedBox(
-            width: 76,
-            child: pw.Text('Keperluan', style: const pw.TextStyle(fontSize: 10.5)),
+            width: 67,
+            child: pw.Text('Keperluan :', style: _gayaKecil),
           ),
-          pw.Text(': ', style: const pw.TextStyle(fontSize: 10.5)),
           pw.Expanded(
             child: pw.Text(
               'Pengurusan surat-surat kendaraan bermotor.',
-              style: tebal,
+              style: pw.TextStyle(
+                fontSize: 11.5,
+                fontWeight: pw.FontWeight.bold,
+              ),
             ),
           ),
         ],
@@ -563,182 +761,152 @@ class PdfService {
     );
   }
 
-  pw.Widget _catatan() {
-    const gaya = pw.TextStyle(fontSize: 8.5, color: _merah);
-    pw.Widget item(String huruf, String teks) => pw.Row(
-          crossAxisAlignment: pw.CrossAxisAlignment.start,
-          children: [
-            pw.SizedBox(width: 13, child: pw.Text('$huruf.', style: gaya)),
-            pw.Expanded(
-              child: pw.Text(teks, style: gaya, textAlign: pw.TextAlign.justify),
+  // ---------------------------------------------------------------------------
+  // Blok tanda tangan & catatan
+  // ---------------------------------------------------------------------------
+
+  /// Empat baris teks blok tanda tangan (kanan, di samping butir c
+  /// bagian 3). Baris tanggal pada dokumen asli direntangkan
+  /// (justify) selebar bloknya.
+  pw.Widget _blokTandaTangan(Surat surat, Pengaturan pengaturan) {
+    final tebal11 = pw.TextStyle(
+      fontSize: 11,
+      fontWeight: pw.FontWeight.bold,
+    );
+    final t = surat.tanggalTerbit;
+    return pw.Column(
+      crossAxisAlignment: pw.CrossAxisAlignment.start,
+      children: [
+        pw.Text('Dikeluarkan di : ${pengaturan.kota}', style: tebal11),
+        // Baris tanggal dokumen asli memakai spasi-spasi lebar
+        // di antara unsurnya: "pada tanggal   :      12        November
+        // 2026" — ditiru persis dengan spasi harfiah.
+        pw.Text(
+          'pada tanggal   :      ${t.day}        '
+          '${namaBulanId[t.month - 1]}        ${t.year}',
+          style: pw.TextStyle(
+            fontSize: 11,
+            fontWeight: pw.FontWeight.bold,
+            letterSpacing: -0.1,
+            decoration: pw.TextDecoration.underline,
+          ),
+        ),
+        pw.Padding(
+          padding: const pw.EdgeInsets.only(left: 4.1),
+          child: pw.Text(
+            pengaturan.anBaris,
+            style: pw.TextStyle(
+              fontSize: 11,
+              fontWeight: pw.FontWeight.bold,
+              letterSpacing: -0.2,
             ),
-          ],
+          ),
+        ),
+        pw.Padding(
+          padding: const pw.EdgeInsets.only(left: 4.1),
+          child: pw.Text(pengaturan.jabatan, style: tebal11),
+        ),
+      ],
+    );
+  }
+
+  /// Catatan kaki merah dokumen asli (FF0000): judul 11,5 pt,
+  /// butir 10,5 pt dengan "STNK"/"BPKB" tebal pada butir a.
+  pw.Widget _catatan() {
+    const gaya = pw.TextStyle(fontSize: 10.5, color: _merah);
+    // Judul di x 30 (tepi kotak), butir-butir menjorok: huruf di
+    // x 50,7 dan teks di x 63,4 seperti dokumen asli.
+    pw.Widget item(String huruf, pw.Widget isi) => pw.Padding(
+          padding: const pw.EdgeInsets.only(left: 20.7),
+          child: pw.Row(
+            crossAxisAlignment: pw.CrossAxisAlignment.start,
+            children: [
+              pw.SizedBox(width: 12.7, child: pw.Text('$huruf.', style: gaya)),
+              pw.Expanded(child: isi),
+            ],
+          ),
         );
     return pw.Column(
       crossAxisAlignment: pw.CrossAxisAlignment.start,
       children: [
         pw.Text(
           'Catatan :',
-          style: pw.TextStyle(
-            fontSize: 8.5,
-            color: _merah,
-            fontWeight: pw.FontWeight.bold,
-            decoration: pw.TextDecoration.underline,
-          ),
+          style: const pw.TextStyle(fontSize: 11.5, color: _merah),
         ),
-        item('a', 'Fotocopy STNK dan BPKB terlampir disurat keterangan.'),
-        item('b', 'Surat keterangan ini tidak sebagai pengganti STNK.'),
         item(
-          'c',
-          'Surat keterangan ini berlaku sesuai dengan peraturan '
-          'perundang-undangan yang berlaku.',
-        ),
-      ],
-    );
-  }
-
-  pw.Widget _blokTandaTangan(
-    Surat surat,
-    Pengaturan pengaturan,
-    pw.TextStyle tebalKecil,
-    AsetDokumen? aset,
-  ) {
-    pw.Widget baris(String label, String nilai) => pw.Row(
-          crossAxisAlignment: pw.CrossAxisAlignment.start,
-          children: [
-            pw.SizedBox(
-              width: 92,
-              child: pw.Text(label, style: const pw.TextStyle(fontSize: 10.5)),
-            ),
-            pw.Text(': ', style: const pw.TextStyle(fontSize: 10.5)),
-            pw.Expanded(
-              child: pw.Text(nilai, style: const pw.TextStyle(fontSize: 10.5)),
-            ),
-          ],
-        );
-
-    return pw.Column(
-      crossAxisAlignment: pw.CrossAxisAlignment.start,
-      children: [
-        baris('Dikeluarkan di', pengaturan.kota),
-        baris('pada tanggal', formatTanggalPanjang(surat.tanggalTerbit)),
-        pw.SizedBox(height: 4),
-        pw.Text(
-          pengaturan.anBaris,
-          style: pw.TextStyle(fontSize: 10.5, fontWeight: pw.FontWeight.bold),
-        ),
-        pw.Text(
-          pengaturan.jabatan,
-          style: pw.TextStyle(fontSize: 10.5, fontWeight: pw.FontWeight.bold),
-        ),
-        pw.SizedBox(height: 4),
-        _capDanTtd(aset),
-        pw.SizedBox(height: 6),
-        pw.Text(
-          pengaturan.namaPenandatangan,
-          style: pw.TextStyle(
-            fontSize: 10.5,
-            fontWeight: pw.FontWeight.bold,
-            decoration: pw.TextDecoration.underline,
-          ),
-        ),
-        pw.Text(pengaturan.pangkatNrp, style: tebalKecil),
-      ],
-    );
-  }
-
-  /// Tumpukan tanda tangan + cap (stempel) seperti dokumen resmi
-  /// pada umumnya: ttd digambar dulu, lalu cap — sedikit miring —
-  /// menumpang DI ATAS badan kiri ttd (tumpang tindih ±30 pt).
-  /// Tumpang tindih dibuat cukup dalam agar urutan cap-di-atas-ttd
-  /// terbaca jelas: garis-garis cap yang tipis memotong goresan ttd
-  /// di banyak titik; bila cap hanya menyentuh tepi ttd, goresan
-  /// ttd yang tebal membuat hasilnya tampak seperti ttd di atas cap.
-  /// Bila gambar aset tidak ada, jatuh ke stempel teks + keterangan.
-  pw.Widget _capDanTtd(AsetDokumen? aset) {
-    final cap = aset?.logoCap;
-    final ttd = aset?.ttd;
-    if (cap == null && ttd == null) {
-      return pw.Row(
-        crossAxisAlignment: pw.CrossAxisAlignment.center,
-        children: [
-          _stempelTeks(),
-          pw.SizedBox(width: 10),
-          pw.Expanded(
-            child: pw.Text(
-              '( ditandatangani )',
-              style: pw.TextStyle(
-                fontSize: 8.5,
-                fontStyle: pw.FontStyle.italic,
-                color: const PdfColor.fromInt(0xff666666),
-              ),
-            ),
-          ),
-        ],
-      );
-    }
-    return pw.SizedBox(
-      width: 190,
-      height: 96,
-      child: pw.Stack(
-        children: [
-          // Tanda tangan dulu (lapisan bawah).
-          if (ttd != null)
-            pw.Positioned(
-              left: 74,
-              top: 10,
-              child: pw.Image(
-                pw.MemoryImage(ttd),
-                width: 118,
-                height: 84,
-                fit: pw.BoxFit.contain,
-              ),
-            ),
-          // Cap terakhir (lapisan atas), menumpang di badan kiri
-          // tanda tangan.
-          if (cap != null)
-            pw.Positioned(
-              left: 26,
-              top: 6,
-              child: pw.Transform.rotate(
-                angle: -0.05,
-                child: pw.Image(
-                  pw.MemoryImage(cap),
-                  width: 90,
-                  height: 90,
-                  fit: pw.BoxFit.contain,
+            'a',
+            // Butir a pada dokumen asli memang dua baris terpisah:
+            // "Fotocopy STNK dan BPKB" lalu "terlampir disurat
+            // keterangan." di baris berikutnya.
+            pw.Column(
+              crossAxisAlignment: pw.CrossAxisAlignment.start,
+              children: [
+                pw.RichText(
+                  text: pw.TextSpan(
+                    style: gaya,
+                    children: [
+                      const pw.TextSpan(text: 'Fotocopy '),
+                      pw.TextSpan(
+                        text: 'STNK',
+                        style: pw.TextStyle(fontWeight: pw.FontWeight.bold),
+                      ),
+                      const pw.TextSpan(text: ' dan '),
+                      pw.TextSpan(
+                        text: 'BPKB',
+                        style: pw.TextStyle(fontWeight: pw.FontWeight.bold),
+                      ),
+                    ],
+                  ),
                 ),
-              ),
+                pw.Text('terlampir di surat keterangan.', style: gaya),
+              ],
             ),
-        ],
-      ),
+          ),
+          item(
+            'b',
+            pw.Text(
+              'Surat keterangan ini tidak sebagai pengganti STNK.',
+              style: gaya,
+            ),
+          ),
+          item(
+            'c',
+            pw.Text(
+              'Surat keterangan ini berlaku sesuai dengan peraturan '
+              'perundang-undangan yang berlaku.',
+              style: gaya,
+            ),
+          ),
+      ],
     );
   }
 
+  /// Stempel teks cadangan bila gambar cap tidak tersedia: lingkaran
+  /// ungu sebesar cap asli di posisi cap asli.
   pw.Widget _stempelTeks() {
-    const gayaKecil = pw.TextStyle(fontSize: 5.2, color: _ungu);
+    const gayaKecil = pw.TextStyle(fontSize: 8, color: _ungu);
     return pw.Container(
-      width: 88,
-      height: 88,
+      width: ukuranCap - 12,
+      height: ukuranCap - 12,
       decoration: pw.BoxDecoration(
         shape: pw.BoxShape.circle,
-        border: pw.Border.all(color: _ungu, width: 1.6),
+        border: pw.Border.all(color: _ungu, width: 2),
       ),
       child: pw.Column(
         mainAxisAlignment: pw.MainAxisAlignment.center,
         children: [
-          pw.Text('POLDA DAERAH', style: gayaKecil),
+          pw.Text('POLRI DAERAH', style: gayaKecil),
           pw.Text('SUMATERA UTARA', style: gayaKecil),
-          pw.SizedBox(height: 2),
+          pw.SizedBox(height: 3),
           pw.Text(
             'DIREKTUR',
             style: pw.TextStyle(
-              fontSize: 10,
+              fontSize: 16,
               color: _ungu,
               fontWeight: pw.FontWeight.bold,
             ),
           ),
-          pw.SizedBox(height: 2),
+          pw.SizedBox(height: 3),
           pw.Text('DIREKTORAT', style: gayaKecil),
           pw.Text('LALU LINTAS', style: gayaKecil),
         ],
