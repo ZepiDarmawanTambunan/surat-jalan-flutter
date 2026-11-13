@@ -171,11 +171,10 @@ void main() {
       PdfService.ukuranQr + PdfService.bantalanQr * 2,
     );
     expect(PdfService.ukuranKotakQr, greaterThan(PdfService.ukuranQr));
-    // Logo tengah barcode mengikuti potongan QR asli DOCX (petak
-    // 100x90 px pada posisi (54, 57) px dari gambar 208x208 px
+    // Logo tengah barcode mengikuti QR asli DOCX (petak aset
+    // 108x98 px pada posisi (50, 53) px dari gambar 208x208 px
     // yang tampil 68,2 pt): seluruh petaknya di dalam kotak QR
-    // dan luasnya di bawah sepertiga luas QR — tertutupnya modul
-    // tengah tetap dalam daya pulih koreksi error level tinggi.
+    // dan luasnya di bawah sepertiga luas QR.
     expect(PdfService.logoQrLebar, greaterThan(0));
     expect(
       PdfService.logoQrKiri + PdfService.logoQrLebar,

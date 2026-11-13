@@ -56,16 +56,17 @@ class PdfService {
   /// Ukuran modul QR itu sendiri (pt, tanpa bantalan).
   static const double ukuranQr = ukuranKotakQr - bantalanQr * 2;
 
-  /// Logo di tengah QR: lambang Ditlantas BIRU di atas bidang
-  /// putih, dipotong langsung dari gambar QR dokumen asli (petak
-  /// 100x90 px dari gambar 208x208 px). Posisi & ukurannya di
-  /// dalam kotak QR mengikuti potongan aslinya persis (skala
-  /// 68,2/208 pt per px). Menutup ±21% luas QR — masih di bawah
-  /// daya pulih koreksi error level tinggi (30%).
-  static const double logoQrKiri = 17.7; // 54 px dari tepi kiri QR
-  static const double logoQrAtas = 18.7; // 57 px dari tepi atas QR
-  static const double logoQrLebar = 32.8; // 100 px
-  static const double logoQrTinggi = 29.5; // 90 px
+  /// Logo di tengah QR: lambang Ditlantas BIRU berlatar
+  /// TRANSPARAN dari gambar QR dokumen asli — di sekeliling
+  /// siluet lambangnya ada halo putih tipis (±10 px) sehingga
+  /// lambang tidak menyentuh modul barcode, seperti aslinya.
+  /// Petak asetnya 108x98 px dari gambar 208x208 px (skala
+  /// 68,2/208 pt per px); lambang di dalamnya tetap berukuran
+  /// sama seperti aslinya (88x78 px).
+  static const double logoQrKiri = 16.4; // 50 px dari tepi kiri QR
+  static const double logoQrAtas = 17.4; // 53 px dari tepi atas QR
+  static const double logoQrLebar = 35.4; // 108 px
+  static const double logoQrTinggi = 32.1; // 98 px
 
   /// Kotak cap (stempel) asli: 140,9 x 140,9 pt di kiri blok tanda
   /// tangan, digambar DI BELAKANG teks (di dokumen asli cap memang
@@ -76,13 +77,16 @@ class PdfService {
   static const double capAtas = 686.8;
   static const double ukuranCap = 140.9;
 
-  /// Kotak tanda tangan asli: 93,1 x 68,7 pt (extent gambar di
-  /// document.xml DOCX), digambar paling depan menumpang sisi
-  /// kanan cap — seperti dokumen aslinya.
-  static const double ttdKiri = 383.2;
-  static const double ttdAtas = 712.5;
-  static const double ttdLebar = 93.1;
-  static const double ttdTinggi = 68.7;
+  /// Kotak tanda tangan: di dokumen asli 93,1 x 68,7 pt (extent
+  /// gambar di document.xml DOCX); atas permintaan pengguna
+  /// diperbesar ±12% dari ukuran asli (pusat tinta dipertahankan,
+  /// ujung atas tinta tetap di bawah baris jabatan) dan tintanya
+  /// ditebalkan pada berkas asetnya, digambar paling depan
+  /// menumpang sisi kanan cap.
+  static const double ttdKiri = 377.7;
+  static const double ttdAtas = 708.5;
+  static const double ttdLebar = 104.3;
+  static const double ttdTinggi = 76.9;
 
   /// Tepi kiri & kanan kolom isi surat.
   static const double isiKiri = 62.7;
@@ -381,10 +385,10 @@ class PdfService {
   }
 
   /// QR code SJJ dengan koreksi error TINGGI dan logo Ditlantas
-  /// biru di tengahnya — petak gambar yang sama persis seperti QR
-  /// pada dokumen aslinya (lambang di atas bidang putih, dipotong
-  /// dari berkas DOCX), ditempatkan pada posisi & ukuran aslinya.
-  /// Tetap terbaca pemindai walau bagian tengah tertutup logo.
+  /// biru di tengahnya — lambang yang sama seperti QR pada
+  /// dokumen aslinya (dipotong dari berkas DOCX): latarnya
+  /// transparan dengan halo putih mengikuti siluet lambang,
+  /// sehingga lambang tidak menyentuh modul barcode.
   pw.Widget _qrDenganLogo(Surat surat, AsetDokumen? aset) {
     final qr = pw.BarcodeWidget(
       color: _hitam,
@@ -809,9 +813,16 @@ class PdfService {
             ),
           ),
         ),
-        pw.Padding(
-          padding: const pw.EdgeInsets.only(left: 4.1),
-          child: pw.Text(pengaturan.jabatan, style: tebal11),
+        // Baris jabatan (mis. "KASUBDIT GAKKUM") rata TENGAH
+        // selebar blok — permintaan pengguna; baris lain blok ini
+        // tetap rata kiri seperti dokumen aslinya.
+        pw.SizedBox(
+          width: 239.8,
+          child: pw.Text(
+            pengaturan.jabatan,
+            style: tebal11,
+            textAlign: pw.TextAlign.center,
+          ),
         ),
       ],
     );
