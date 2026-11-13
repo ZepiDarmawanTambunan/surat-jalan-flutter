@@ -79,14 +79,16 @@ class PdfService {
 
   /// Kotak tanda tangan: di dokumen asli 93,1 x 68,7 pt (extent
   /// gambar di document.xml DOCX); atas permintaan pengguna
-  /// diperbesar ±12% dari ukuran asli (pusat tinta dipertahankan,
-  /// ujung atas tinta tetap di bawah baris jabatan) dan tintanya
-  /// ditebalkan pada berkas asetnya, digambar paling depan
-  /// menumpang sisi kanan cap.
-  static const double ttdKiri = 377.7;
-  static const double ttdAtas = 708.5;
-  static const double ttdLebar = 104.3;
-  static const double ttdTinggi = 76.9;
+  /// diperbesar ±40% dari ukuran asli (dua ronde: +12% masih
+  /// dinilai kecil) dan tintanya ditebalkan pada berkas asetnya.
+  /// Pusat tinta digeser sedikit ke atas agar ujung bawah tinta
+  /// tetap di atas nama penandatangan dan ujung atasnya tetap
+  /// di bawah baris jabatan; digambar paling depan menumpang
+  /// sisi kanan cap.
+  static const double ttdKiri = 365.0;
+  static const double ttdAtas = 695.4;
+  static const double ttdLebar = 130.3;
+  static const double ttdTinggi = 96.2;
 
   /// Tepi kiri & kanan kolom isi surat.
   static const double isiKiri = 62.7;
@@ -461,7 +463,12 @@ class PdfService {
               'SURAT KETERANGAN',
             style: pw.TextStyle(
               fontSize: 15,
-              letterSpacing: 3.1,
+              // Judul pada dokumen asli rapat (spacing antarhuruf
+              // -2 twips pada berkas DOCX), BUKAN terentang —
+              // letterSpacing besar membuat huruf berjarak renggang
+              // ("ada space") dan sudah dihilangkan mengikuti
+              // aslinya atas permintaan pengguna.
+              letterSpacing: -0.1,
               decoration: pw.TextDecoration.underline,
               ),
             ),
@@ -830,8 +837,17 @@ class PdfService {
 
   /// Catatan kaki merah dokumen asli (FF0000): judul 11,5 pt,
   /// butir 10,5 pt dengan "STNK"/"BPKB" tebal pada butir a.
+  /// letterSpacing -0,3 mengompensasi metrik Helvetica (paket pdf)
+  /// yang lebih lebar dari Arial dokumen asli: tanpa ini baris
+  /// butir b berakhir di x 305 dan MENYENTUH lingkaran cap (tepi
+  /// cap di ketinggian baris itu x 294,3); pada dokumen asli
+  /// baris yang sama berakhir di x 291,8 — tidak menyentuh cap.
   pw.Widget _catatan() {
-    const gaya = pw.TextStyle(fontSize: 10.5, color: _merah);
+    const gaya = pw.TextStyle(
+      fontSize: 10.5,
+      color: _merah,
+      letterSpacing: -0.3,
+    );
     // Judul di x 30 (tepi kotak), butir-butir menjorok: huruf di
     // x 50,7 dan teks di x 63,4 seperti dokumen asli.
     pw.Widget item(String huruf, pw.Widget isi) => pw.Padding(
