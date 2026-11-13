@@ -267,4 +267,34 @@ void main() {
       'PUTIH METALIK',
     );
   });
+
+  testWidgets('kolom formulir membatasi panjang isian sesuai BatasIsian',
+      (tester) async {
+    await tester.pumpWidget(bungkus());
+    await tester.pumpAndSettle();
+
+    Finder kolom(String label) => find.ancestor(
+          of: find.text(label),
+          matching: find.byType(TextField),
+        );
+
+    // Menempel/mengetik melebihi batas: teks terpotong di batasnya
+    // (penjaga formulir untuk bug muatan QR berlebih, audit ronde 2).
+    await tester.enterText(kolom('Nama *'), 'A' * 200);
+    await tester.enterText(kolom('a. Nomor Polisi'), 'B' * 40);
+    await tester.pump();
+
+    expect(
+      tester.widget<TextField>(kolom('Nama *')).controller!.text.length,
+      BatasIsian.nama,
+    );
+    expect(
+      tester
+          .widget<TextField>(kolom('a. Nomor Polisi'))
+          .controller!
+          .text
+          .length,
+      BatasIsian.nomorPolisi,
+    );
+  });
 }

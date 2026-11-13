@@ -49,6 +49,39 @@ class SuratDraft {
 /// disimpan dalam bentuk kapital apa pun cara mengetiknya.
 String _kapital(String teks) => teks.trim().toUpperCase();
 
+/// Batas panjang isian surat (karakter). Jauh di atas kebutuhan
+/// data asli, tetapi mencegah data ekstrem yang tidak bisa
+/// dirender menjadi PDF: muatan QR varian SJJ (nomor + nama +
+/// nomor polisi) berkapasitas terbatas — nama ±2000 karakter
+/// terbukti membuat pembuatan PDF melempar InputTooLongException
+/// sehingga suratnya tersimpan di arsip tetapi tidak pernah bisa
+/// dicetak. Batas-batas ini menjaga total muatan QR selalu jauh
+/// di bawah kapasitasnya.
+abstract final class BatasIsian {
+  static const int nama = 150;
+  static const int pekerjaan = 100;
+  static const int alamat = 255;
+  static const int noKtp = 50;
+  static const int nomorPolisi = 30;
+  static const int merekKendaraan = 100;
+  static const int jenisKendaraan = 100;
+  static const int nomorRangka = 60;
+  static const int nomorMesin = 60;
+  static const int warna = 50;
+  static const int atasNamaKendaraan = 150;
+  static const int alamatKendaraan = 255;
+  static const int nomorManual = 150;
+}
+
+/// Melempar [ArgumentError] bila [nilai] melebihi [maks] karakter.
+void _periksaPanjang(String label, String nilai, int maks) {
+  if (nilai.length > maks) {
+    throw ArgumentError(
+      'Isian $label terlalu panjang (maksimal $maks karakter).',
+    );
+  }
+}
+
 /// Repository arsip surat: penomoran otomatis, pembuatan, pengajuan ulang.
 class SuratRepository {
   SuratRepository(this._datasource);
@@ -79,6 +112,28 @@ class SuratRepository {
     if (draft.modeNomor == ModeNomor.manual &&
         (draft.nomorManual ?? '').trim().isEmpty) {
       throw ArgumentError('Nomor surat manual wajib diisi.');
+    }
+    _periksaPanjang('nama', draft.nama, BatasIsian.nama);
+    _periksaPanjang('pekerjaan', draft.pekerjaan, BatasIsian.pekerjaan);
+    _periksaPanjang('alamat', draft.alamat, BatasIsian.alamat);
+    _periksaPanjang('No. KTP', draft.noKtp, BatasIsian.noKtp);
+    _periksaPanjang(
+        'nomor polisi', draft.nomorPolisi, BatasIsian.nomorPolisi);
+    _periksaPanjang(
+        'merek kendaraan', draft.merekKendaraan, BatasIsian.merekKendaraan);
+    _periksaPanjang(
+        'jenis kendaraan', draft.jenisKendaraan, BatasIsian.jenisKendaraan);
+    _periksaPanjang(
+        'nomor rangka', draft.nomorRangka, BatasIsian.nomorRangka);
+    _periksaPanjang('nomor mesin', draft.nomorMesin, BatasIsian.nomorMesin);
+    _periksaPanjang('warna', draft.warna, BatasIsian.warna);
+    _periksaPanjang('atas nama kendaraan', draft.atasNamaKendaraan,
+        BatasIsian.atasNamaKendaraan);
+    _periksaPanjang('alamat kendaraan', draft.alamatKendaraan,
+        BatasIsian.alamatKendaraan);
+    if (draft.nomorManual != null) {
+      _periksaPanjang(
+          'nomor manual', draft.nomorManual!, BatasIsian.nomorManual);
     }
     final sekarang = WaktuJakarta.now();
     final manual = draft.modeNomor == ModeNomor.manual;
@@ -114,6 +169,27 @@ class SuratRepository {
     if (asal == null) {
       throw StateError('Surat dengan id $id tidak ditemukan.');
     }
+    // Data lama (mis. dari cadangan impor) bisa saja melebihi batas
+    // isian saat ini; salinannya pun harus bisa dirender, jadi
+    // periksa dengan batas yang sama seperti surat baru.
+    _periksaPanjang('nama', asal.nama, BatasIsian.nama);
+    _periksaPanjang('pekerjaan', asal.pekerjaan, BatasIsian.pekerjaan);
+    _periksaPanjang('alamat', asal.alamat, BatasIsian.alamat);
+    _periksaPanjang('No. KTP', asal.noKtp, BatasIsian.noKtp);
+    _periksaPanjang(
+        'nomor polisi', asal.nomorPolisi, BatasIsian.nomorPolisi);
+    _periksaPanjang(
+        'merek kendaraan', asal.merekKendaraan, BatasIsian.merekKendaraan);
+    _periksaPanjang(
+        'jenis kendaraan', asal.jenisKendaraan, BatasIsian.jenisKendaraan);
+    _periksaPanjang(
+        'nomor rangka', asal.nomorRangka, BatasIsian.nomorRangka);
+    _periksaPanjang('nomor mesin', asal.nomorMesin, BatasIsian.nomorMesin);
+    _periksaPanjang('warna', asal.warna, BatasIsian.warna);
+    _periksaPanjang('atas nama kendaraan', asal.atasNamaKendaraan,
+        BatasIsian.atasNamaKendaraan);
+    _periksaPanjang('alamat kendaraan', asal.alamatKendaraan,
+        BatasIsian.alamatKendaraan);
     final sekarang = WaktuJakarta.now();
     final nomor = await nomorBerikutnya(sekarang.year);
     final baru = Surat(

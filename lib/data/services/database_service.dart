@@ -157,10 +157,22 @@ class DatabaseService {
   /// Mengganti database aktif dengan berkas [path] yang sudah divalidasi.
   /// Semua data saat ini tertimpa. Koneksi dibuka ulang setelahnya
   /// (lazy, pada akses berikutnya) dan migrasi skema berjalan otomatis.
+  ///
+  /// Penggantian dilakukan lewat berkas sementara + rename: bila
+  /// penyalinan gagal di tengah jalan (mis. ruang penyimpanan
+  /// habis), database aktif yang lama TIDAK ikut rusak — berkas
+  /// tujuan hanya diganti setelah salinan lengkap berhasil dibuat.
   Future<void> imporDb(String path) async {
     await AppDatabase.instance.tutup();
     final tujuan = await AppDatabase.instance.pathDatabase();
-    await File(path).copy(tujuan);
+    final sementara = File('$tujuan.impor-sementara');
+    try {
+      await File(path).copy(sementara.path);
+      await sementara.rename(tujuan);
+    } catch (_) {
+      if (await sementara.exists()) await sementara.delete();
+      rethrow;
+    }
     // Berkas jurnal sisa dari database lama harus dibuang.
     for (final sufiks in ['-wal', '-shm', '-journal']) {
       final sisa = File('$tujuan$sufiks');

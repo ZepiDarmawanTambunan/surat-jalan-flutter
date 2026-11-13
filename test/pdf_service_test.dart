@@ -157,6 +157,25 @@ void main() {
     await File('/tmp/contoh_sjj_qr_logo.pdf').writeAsBytes(bytes);
   });
 
+  test('SJJ dengan muatan QR terbesar yang diizinkan tetap terbuat '
+      '(nama 150 + nomor manual 150 + nopol 30)', () async {
+    // Batas-batas BatasIsian menjaga muatan QR selalu di bawah
+    // kapasitas kode QR level koreksi tinggi — regresi audit
+    // ronde 2 (nama ±2000 karakter melempar InputTooLongException).
+    final surat = Surat(
+      varian: VarianSurat.sjj,
+      nomorUrut: 0,
+      modeNomor: ModeNomor.manual,
+      nomorManual: 'M' * 150,
+      tanggalTerbit: DateTime(2026, 11, 12),
+      nama: 'N' * 150,
+      nomorPolisi: 'P' * 30,
+    );
+    final bytes = await service.buatPdf(surat, const Pengaturan());
+    expect(ascii.decode(bytes.sublist(0, 5)), '%PDF-');
+    expectSatuHalaman(bytes);
+  });
+
   // Geometri mengikuti berkas DOCX asli surat ini (extent gambar
   // di document.xml, terverifikasi dari render dokumen aslinya):
   // kotak QR 68,2 pt di kanan atas kop dengan quiet zone; garis

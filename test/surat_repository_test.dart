@@ -212,4 +212,66 @@ void main() {
     expect(tersimpan.namaPenandatangan, 'NAMA BARU, S.H.');
     expect(tersimpan.pangkatNrp, Pengaturan.defaultPangkatNrp);
   });
+
+  group('batas panjang isian (audit ronde 2)', () {
+    SuratDraft draftDengan({
+      String? nama,
+      String? nomorPolisi,
+      String? nomorManual,
+    }) =>
+        SuratDraft(
+          varian: VarianSurat.sjj,
+          nama: nama ?? 'BUDI',
+          nomorPolisi: nomorPolisi ?? 'BK 1 A',
+          modeNomor:
+              nomorManual != null ? ModeNomor.manual : ModeNomor.otomatis,
+          nomorManual: nomorManual,
+        );
+
+    test('nama tepat di batas diterima, satu karakter di atasnya ditolak',
+        () async {
+      final ok = await repository.buatSurat(
+        draftDengan(nama: 'A' * BatasIsian.nama),
+      );
+      expect(ok.nama.length, BatasIsian.nama);
+      await expectLater(
+        repository.buatSurat(draftDengan(nama: 'A' * (BatasIsian.nama + 1))),
+        throwsArgumentError,
+      );
+    });
+
+    test('nomor polisi & nomor manual di atas batas ditolak', () async {
+      await expectLater(
+        repository.buatSurat(draftDengan(
+            nomorPolisi: 'B' * (BatasIsian.nomorPolisi + 1))),
+        throwsArgumentError,
+      );
+      await expectLater(
+        repository.buatSurat(
+            draftDengan(nomorManual: 'C' * (BatasIsian.nomorManual + 1))),
+        throwsArgumentError,
+      );
+    });
+
+    test('ajukanUlang menolak surat lama yang isianya melebihi batas',
+        () async {
+      // Sisipkan langsung lewat datasource (meniru data warisan /
+      // hasil impor yang belum mengenal batas ini).
+      final datasource = SuratLocalDatasource(
+        databaseProvider: () async => db,
+      );
+      final lama = await datasource.insert(Surat(
+        varian: VarianSurat.sjj,
+        nomorUrut: 7,
+        tanggalTerbit: DateTime(2025, 5, 1),
+        nama: 'A' * (BatasIsian.nama + 50),
+        createdAt: DateTime(2025, 5, 1),
+        updatedAt: DateTime(2025, 5, 1),
+      ));
+      await expectLater(
+        repository.ajukanUlang(lama.id!),
+        throwsArgumentError,
+      );
+    });
+  });
 }

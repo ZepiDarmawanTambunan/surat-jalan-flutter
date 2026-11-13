@@ -275,10 +275,12 @@ class _BuatSuratPageState extends State<BuatSuratPage> {
                       onChanged: (_) => setState(() {}),
                       textCapitalization: TextCapitalization.characters,
                       inputFormatters: const [FormatterHurufBesar()],
+                      maxLength: BatasIsian.nomorManual,
                       decoration: InputDecoration(
                         labelText: 'Nomor surat lengkap (manual)',
                         hintText: '/ 1025 / XI / 2026 / LANTAS',
                         errorText: _nomorManualError,
+                        counterText: '',
                         helperText: 'Dipakai apa adanya di dokumen & arsip; '
                             'tidak memakan nomor urut otomatis.',
                         border: const OutlineInputBorder(),
@@ -296,19 +298,26 @@ class _BuatSuratPageState extends State<BuatSuratPage> {
                   const SizedBox(height: 12),
                   _kolom(
                     controller: _nama,
+                    maks: BatasIsian.nama,
                     label: 'Nama *',
                     errorText: _namaError,
                   ),
                   _pasangan(
-                    _kolom(controller: _pekerjaan, label: 'Pekerjaan'),
+                    _kolom(
+                      controller: _pekerjaan,
+                      maks: BatasIsian.pekerjaan,
+                      label: 'Pekerjaan',
+                    ),
                     _kolom(
                       controller: _noKtp,
+                      maks: BatasIsian.noKtp,
                       label: 'No. KTP',
                       keyboardType: TextInputType.number,
                     ),
                   ),
                   _kolom(
                     controller: _alamat,
+                    maks: BatasIsian.alamat,
                     label: 'Alamat',
                     maxLines: 2,
                   ),
@@ -324,30 +333,47 @@ class _BuatSuratPageState extends State<BuatSuratPage> {
                   _pasangan(
                     _kolom(
                       controller: _nomorPolisi,
+                      maks: BatasIsian.nomorPolisi,
                       label: 'a. Nomor Polisi',
                     ),
-                    _kolom(controller: _merek, label: 'b. Merek Kendaraan'),
+                    _kolom(
+                      controller: _merek,
+                      maks: BatasIsian.merekKendaraan,
+                      label: 'b. Merek Kendaraan',
+                    ),
                   ),
                   _pasangan(
-                    _kolom(controller: _jenis, label: 'c. Jenis Kendaraan'),
+                    _kolom(
+                      controller: _jenis,
+                      maks: BatasIsian.jenisKendaraan,
+                      label: 'c. Jenis Kendaraan',
+                    ),
                     _kolom(
                       controller: _nomorRangka,
+                      maks: BatasIsian.nomorRangka,
                       label: 'd. Nomor Rangka',
                     ),
                   ),
                   _pasangan(
                     _kolom(
                       controller: _nomorMesin,
+                      maks: BatasIsian.nomorMesin,
                       label: 'e. Nomor Mesin',
                     ),
-                    _kolom(controller: _warna, label: 'f. Warna'),
+                    _kolom(
+                      controller: _warna,
+                      maks: BatasIsian.warna,
+                      label: 'f. Warna',
+                    ),
                   ),
                   _kolom(
                     controller: _atasNama,
+                    maks: BatasIsian.atasNamaKendaraan,
                     label: 'g. Atas Nama Kendaraan',
                   ),
                   _kolom(
                     controller: _alamatKendaraan,
+                    maks: BatasIsian.alamatKendaraan,
                     label: 'h. Alamat Kendaraan',
                     maxLines: 2,
                   ),
@@ -406,6 +432,7 @@ class _BuatSuratPageState extends State<BuatSuratPage> {
   Widget _kolom({
     required TextEditingController controller,
     required String label,
+    required int maks,
     String? errorText,
     TextInputType? keyboardType,
     int maxLines = 1,
@@ -418,9 +445,14 @@ class _BuatSuratPageState extends State<BuatSuratPage> {
         textCapitalization: TextCapitalization.characters,
         inputFormatters: const [FormatterHurufBesar()],
         maxLines: maxLines,
+        // Batas isian yang sama seperti penjaga di repository —
+        // data ekstrem dicegah sejak diketik, bukan ditolak
+        // belakangan. Penghitung bawaan disembunyikan.
+        maxLength: maks,
         decoration: InputDecoration(
           labelText: label,
           errorText: errorText,
+          counterText: '',
           border: const OutlineInputBorder(),
         ),
       ),
