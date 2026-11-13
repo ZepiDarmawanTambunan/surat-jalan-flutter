@@ -647,8 +647,10 @@ class PdfService {
     );
   }
 
-  /// Tumpukan cap (stempel) + tanda tangan seperti dokumen asli:
-  /// gambar cap sedikit miring, gambar ttd menumpang di kanan-bawahnya.
+  /// Tumpukan tanda tangan + cap (stempel) seperti dokumen resmi
+  /// pada umumnya: ttd digambar dulu, lalu cap — sedikit miring —
+  /// menumpang DI ATAS sisi kiri ttd dan bersentuhan sedikit
+  /// (tumpang tindih ±14 pt), sehingga cap berada di lapisan atas.
   /// Bila gambar aset tidak ada, jatuh ke stempel teks + keterangan.
   pw.Widget _capDanTtd(AsetDokumen? aset) {
     final cap = aset?.logoCap;
@@ -677,29 +679,32 @@ class PdfService {
       height: 96,
       child: pw.Stack(
         children: [
-          if (cap != null)
-            pw.Positioned(
-              left: 0,
-              top: 4,
-              child: pw.Transform.rotate(
-                angle: -0.05,
-                child: pw.Image(
-                  pw.MemoryImage(cap),
-                  width: 92,
-                  height: 92,
-                  fit: pw.BoxFit.contain,
-                ),
-              ),
-            ),
+          // Tanda tangan dulu (lapisan bawah).
           if (ttd != null)
             pw.Positioned(
-              left: 62,
-              top: 22,
+              left: 74,
+              top: 10,
               child: pw.Image(
                 pw.MemoryImage(ttd),
                 width: 118,
                 height: 84,
                 fit: pw.BoxFit.contain,
+              ),
+            ),
+          // Cap terakhir (lapisan atas), menumpang sedikit di sisi
+          // kiri tanda tangan.
+          if (cap != null)
+            pw.Positioned(
+              left: 10,
+              top: 3,
+              child: pw.Transform.rotate(
+                angle: -0.05,
+                child: pw.Image(
+                  pw.MemoryImage(cap),
+                  width: 90,
+                  height: 90,
+                  fit: pw.BoxFit.contain,
+                ),
               ),
             ),
         ],
