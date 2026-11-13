@@ -19,6 +19,13 @@ class AppDatabase {
 
   static const String namaBerkas = 'surat_jalan.db';
 
+  /// Versi skema database saat ini. Dipakai juga oleh validasi
+  /// impor: cadangan dari versi aplikasi yang LEBIH BARU (versi
+  /// skema lebih besar) harus ditolak, karena membuka database
+  /// berversi lebih tinggi dari yang dikenal aplikasi akan gagal
+  /// di setiap akses dan membuat aplikasi tidak bisa dipakai.
+  static const int versiSkema = 3;
+
   Database? _database;
 
   Future<Database> get database async {
@@ -36,7 +43,7 @@ class AppDatabase {
     final path = await pathDatabase();
     return openDatabase(
       path,
-      version: 3,
+      version: versiSkema,
       onCreate: (db, version) => createTables(db),
       onUpgrade: (db, oldVersion, newVersion) => upgradeTables(db, oldVersion),
     );

@@ -97,25 +97,54 @@ class DatabaseService {
     return "'${nilai.toString().replaceAll("'", "''")}'";
   }
 
-  /// Memvalidasi berkas calon impor: header SQLite benar dan
-  /// tabel `surat` ada di dalamnya. Mengembalikan pesan kesalahan
-  /// atau null bila valid.
+  /// Memvalidasi berkas calon impor. Mengembalikan pesan kesalahan
+  /// atau null bila valid. Pemeriksaan:
+  /// 1. Header SQLite benar.
+  /// 2. Tabel `surat` DAN `pengaturan` ada — database asing yang
+  ///    kebetulan punya tabel `surat` saja akan membuat aplikasi
+  ///    gagal membuka data setelah diganti.
+  /// 3. `PRAGMA user_version` di antara 1 dan [AppDatabase.versiSkema]
+  ///    — cadangan dari versi aplikasi yang lebih baru tidak bisa
+  ///    dibuka aplikasi ini (SQLite menolak penurunan versi) dan
+  ///    akan mengunci aplikasi bila dipaksakan.
   Future<String?> validasiImpor(String path) async {
     final berkas = File(path);
     if (!await berkas.exists()) return 'Berkas tidak ditemukan.';
-    final kepala = await berkas.openRead(0, 16).expand((e) => e).toList();
-    if (!headerSqliteValid(kepala)) {
-      return 'Berkas bukan database SQLite yang valid.';
+    try {
+      final kepala = await berkas.openRead(0, 16).expand((e) => e).toList();
+      if (!headerSqliteValid(kepala)) {
+        return 'Berkas bukan database SQLite yang valid.';
+      }
+    } catch (e) {
+      return 'Berkas tidak bisa dibaca: $e';
     }
     Database? db;
     try {
       db = await openDatabase(path, readOnly: true);
       final tabel = await db.rawQuery(
-        "SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'surat'",
+        "SELECT name FROM sqlite_master WHERE type = 'table' "
+        "AND name IN ('surat', 'pengaturan')",
       );
-      if (tabel.isEmpty) {
+      final namaTabel = tabel.map((t) => t['name']).toSet();
+      if (!namaTabel.contains('surat')) {
         return 'Database tidak memiliki tabel surat — bukan cadangan '
             'aplikasi Surat Jalan.';
+      }
+      if (!namaTabel.contains('pengaturan')) {
+        return 'Database tidak memiliki tabel pengaturan — bukan '
+            'cadangan aplikasi Surat Jalan yang lengkap.';
+      }
+      final versiBaris = await db.rawQuery('PRAGMA user_version');
+      final versi = versiBaris.first.values.first;
+      final versiInt = versi is int ? versi : 0;
+      if (versiInt < 1) {
+        return 'Versi database tidak dikenal — bukan cadangan '
+            'aplikasi Surat Jalan.';
+      }
+      if (versiInt > AppDatabase.versiSkema) {
+        return 'Cadangan ini dibuat oleh versi aplikasi yang lebih '
+            'baru (versi data $versiInt > ${AppDatabase.versiSkema}). '
+            'Perbarui aplikasi dulu, lalu impor lagi.';
       }
       return null;
     } catch (e) {

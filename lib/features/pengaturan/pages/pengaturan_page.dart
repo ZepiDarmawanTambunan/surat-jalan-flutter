@@ -428,7 +428,14 @@ class _PengaturanPageState extends State<PengaturanPage> {
           ),
           child: bytes == null
               ? const Icon(Icons.image_not_supported_outlined)
-              : Image.memory(bytes, fit: BoxFit.contain),
+              : Image.memory(
+                  bytes,
+                  fit: BoxFit.contain,
+                  // Gambar tersimpan yang rusak tidak boleh
+                  // meledakkan halaman — tampilkan ikon penanda.
+                  errorBuilder: (_, _, _) =>
+                      const Icon(Icons.broken_image_outlined),
+                ),
         ),
         const SizedBox(width: 12),
         Expanded(

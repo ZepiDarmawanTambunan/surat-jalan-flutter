@@ -125,19 +125,20 @@ class PengaturanBloc extends Bloc<PengaturanEvent, PengaturanState> {
     KopDisimpan event,
     Emitter<PengaturanState> emit,
   ) async {
-    // Pertahanan berlapis: kop surat hanya boleh diubah superadmin,
-    // diperiksa lagi di lapisan ini (seksi kop sendiri tidak dirender
-    // untuk admin di UI).
-    final sesi = await _authRepository.sesiSaatIni();
-    if (sesi == null || !sesi.peran.adalahSuperadmin) {
-      emit(state.copyWith(
-        status: PengaturanStatus.gagal,
-        pesanKesalahan: 'Hanya superadmin yang bisa mengubah kop surat.',
-      ));
-      return;
-    }
-    emit(state.copyWith(status: PengaturanStatus.menyimpan));
     try {
+      // Pertahanan berlapis: kop surat hanya boleh diubah superadmin,
+      // diperiksa lagi di lapisan ini (seksi kop sendiri tidak
+      // dirender untuk admin di UI). Pemeriksaan sesi ikut di dalam
+      // try agar kegagalannya pun jadi pesan, bukan exception diam.
+      final sesi = await _authRepository.sesiSaatIni();
+      if (sesi == null || !sesi.peran.adalahSuperadmin) {
+        emit(state.copyWith(
+          status: PengaturanStatus.gagal,
+          pesanKesalahan: 'Hanya superadmin yang bisa mengubah kop surat.',
+        ));
+        return;
+      }
+      emit(state.copyWith(status: PengaturanStatus.menyimpan));
       await _repository.simpanKop(
         namaDaerah: event.namaDaerah,
         alamatKantor: event.alamatKantor,
@@ -161,18 +162,19 @@ class PengaturanBloc extends Bloc<PengaturanEvent, PengaturanState> {
     PenandatanganDisimpan event,
     Emitter<PengaturanState> emit,
   ) async {
-    // Blok penandatangan boleh diubah admin maupun superadmin; cukup
-    // ada sesi yang masuk.
-    final sesi = await _authRepository.sesiSaatIni();
-    if (sesi == null) {
-      emit(state.copyWith(
-        status: PengaturanStatus.gagal,
-        pesanKesalahan: 'Sesi login tidak ditemukan.',
-      ));
-      return;
-    }
-    emit(state.copyWith(status: PengaturanStatus.menyimpan));
     try {
+      // Blok penandatangan boleh diubah admin maupun superadmin;
+      // cukup ada sesi yang masuk. Pemeriksaan sesi ikut di dalam
+      // try agar kegagalannya pun jadi pesan, bukan exception diam.
+      final sesi = await _authRepository.sesiSaatIni();
+      if (sesi == null) {
+        emit(state.copyWith(
+          status: PengaturanStatus.gagal,
+          pesanKesalahan: 'Sesi login tidak ditemukan.',
+        ));
+        return;
+      }
+      emit(state.copyWith(status: PengaturanStatus.menyimpan));
       await _repository.simpanPenandatangan(
         namaPenandatangan: event.namaPenandatangan,
         pangkatNrp: event.pangkatNrp,

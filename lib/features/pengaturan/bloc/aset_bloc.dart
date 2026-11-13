@@ -131,38 +131,57 @@ class AsetBloc extends Bloc<AsetEvent, AsetState> {
   }
 
   Future<void> _onDiganti(AsetDiganti event, Emitter<AsetState> emit) async {
-    final ditolak = await _cekIzinUbah(event.jenis);
-    if (ditolak != null) {
-      emit(state.copyWith(status: AsetStatus.gagal, pesan: ditolak));
+    // Seluruh handler dibungkus try/catch: kegagalan IO saat
+    // menyalin berkas / memuat ulang harus jadi pesan ke pengguna,
+    // bukan exception yang hilang tanpa umpan balik.
+    try {
+      final ditolak = await _cekIzinUbah(event.jenis);
+      if (ditolak != null) {
+        emit(state.copyWith(status: AsetStatus.gagal, pesan: ditolak));
+        emit(state.copyWith(status: AsetStatus.siap));
+        return;
+      }
+      final kesalahan = await _service.simpanUnggahan(
+        event.jenis,
+        event.pathSumber,
+      );
+      if (kesalahan != null) {
+        emit(state.copyWith(status: AsetStatus.gagal, pesan: kesalahan));
+        emit(state.copyWith(status: AsetStatus.siap));
+        return;
+      }
+      await _muatUlang(emit, pesan: '${event.jenis.label} berhasil diganti.');
+    } catch (e) {
+      emit(state.copyWith(
+        status: AsetStatus.gagal,
+        pesan: 'Gagal mengganti ${event.jenis.label}: $e',
+      ));
       emit(state.copyWith(status: AsetStatus.siap));
-      return;
     }
-    final kesalahan = await _service.simpanUnggahan(
-      event.jenis,
-      event.pathSumber,
-    );
-    if (kesalahan != null) {
-      emit(state.copyWith(status: AsetStatus.gagal, pesan: kesalahan));
-      emit(state.copyWith(status: AsetStatus.siap));
-      return;
-    }
-    await _muatUlang(emit, pesan: '${event.jenis.label} berhasil diganti.');
   }
 
   Future<void> _onDikembalikan(
     AsetDikembalikan event,
     Emitter<AsetState> emit,
   ) async {
-    final ditolak = await _cekIzinUbah(event.jenis);
-    if (ditolak != null) {
-      emit(state.copyWith(status: AsetStatus.gagal, pesan: ditolak));
+    try {
+      final ditolak = await _cekIzinUbah(event.jenis);
+      if (ditolak != null) {
+        emit(state.copyWith(status: AsetStatus.gagal, pesan: ditolak));
+        emit(state.copyWith(status: AsetStatus.siap));
+        return;
+      }
+      await _service.kembalikanBawaan(event.jenis);
+      await _muatUlang(
+        emit,
+        pesan: '${event.jenis.label} dikembalikan ke bawaan.',
+      );
+    } catch (e) {
+      emit(state.copyWith(
+        status: AsetStatus.gagal,
+        pesan: 'Gagal mengembalikan ${event.jenis.label}: $e',
+      ));
       emit(state.copyWith(status: AsetStatus.siap));
-      return;
     }
-    await _service.kembalikanBawaan(event.jenis);
-    await _muatUlang(
-      emit,
-      pesan: '${event.jenis.label} dikembalikan ke bawaan.',
-    );
   }
 }

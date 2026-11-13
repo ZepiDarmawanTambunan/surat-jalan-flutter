@@ -38,12 +38,21 @@ class _PratinjauSuratPageState extends State<PratinjauSuratPage> {
   }
 
   Future<void> _bagikan() async {
-    final pdfService = context.read<PdfService>();
-    final bytes = await _pdfFuture;
-    await Printing.sharePdf(
-      bytes: bytes,
-      filename: pdfService.namaBerkas(widget.surat),
-    );
+    // Bila pembuatan PDF-nya yang gagal, tampilkan pesan — jangan
+    // biarkan ketukan tombol Bagikan berakhir sebagai error diam.
+    try {
+      final pdfService = context.read<PdfService>();
+      final bytes = await _pdfFuture;
+      await Printing.sharePdf(
+        bytes: bytes,
+        filename: pdfService.namaBerkas(widget.surat),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Gagal membagikan PDF: $e')),
+      );
+    }
   }
 
   @override

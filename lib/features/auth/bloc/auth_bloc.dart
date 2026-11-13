@@ -117,11 +117,22 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
     AuthSesiDiperiksa event,
     Emitter<AuthState> emit,
   ) async {
-    final pengguna = await _repository.sesiSaatIni();
-    if (pengguna == null) {
-      emit(const AuthState(status: AuthStatus.belumMasuk));
-    } else {
-      emit(AuthState(status: AuthStatus.masuk, pengguna: pengguna));
+    // Wajib tahan error: bila database gagal dibuka (mis. berkas
+    // rusak), aplikasi TIDAK boleh berhenti di layar pemuat
+    // selamanya — jatuhkan ke layar login dengan pesan, agar
+    // pengguna tahu ada masalah dan ada jalan keluar.
+    try {
+      final pengguna = await _repository.sesiSaatIni();
+      if (pengguna == null) {
+        emit(const AuthState(status: AuthStatus.belumMasuk));
+      } else {
+        emit(AuthState(status: AuthStatus.masuk, pengguna: pengguna));
+      }
+    } catch (e) {
+      emit(AuthState(
+        status: AuthStatus.belumMasuk,
+        pesan: 'Gagal membuka data aplikasi: $e',
+      ));
     }
   }
 
@@ -147,7 +158,14 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
     AuthKeluarDiminta event,
     Emitter<AuthState> emit,
   ) async {
-    await _repository.keluar();
+    // Apa pun yang terjadi saat menghapus sesi, pengguna harus
+    // tetap keluar di tampilan — jangan sampai tombol Keluar terasa
+    // tidak merespons hanya karena penyimpanan sesi gagal.
+    try {
+      await _repository.keluar();
+    } catch (_) {
+      // Diabaikan: status belumMasuk tetap dipancarkan di bawah.
+    }
     emit(const AuthState(status: AuthStatus.belumMasuk));
   }
 

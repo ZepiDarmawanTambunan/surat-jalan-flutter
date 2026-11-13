@@ -64,6 +64,16 @@ class SuratRepository {
   /// dan TIDAK memakan nomor urut otomatis (nomorUrut disimpan 0).
   /// Tanggal terbit selalu hari ini (Asia/Jakarta).
   Future<Surat> buatSurat(SuratDraft draft) async {
+    // Penjaga di lapisan repository (formulir sudah memeriksa, tapi
+    // data tidak boleh bisa tersimpan tidak valid lewat jalur lain):
+    // nama wajib terisi, dan mode manual wajib menyertakan nomor.
+    if (draft.nama.trim().isEmpty) {
+      throw ArgumentError('Nama pemohon wajib diisi.');
+    }
+    if (draft.modeNomor == ModeNomor.manual &&
+        (draft.nomorManual ?? '').trim().isEmpty) {
+      throw ArgumentError('Nomor surat manual wajib diisi.');
+    }
     final sekarang = WaktuJakarta.now();
     final manual = draft.modeNomor == ModeNomor.manual;
     final nomor = manual ? 0 : await nomorBerikutnya(sekarang.year);

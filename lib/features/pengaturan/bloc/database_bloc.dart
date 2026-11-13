@@ -134,7 +134,20 @@ class DatabaseBloc extends Bloc<DatabaseEvent, DatabaseState> {
     // tetap divalidasi dan pengguna sudah mengonfirmasi dialog
     // peringatan menimpa data di halaman Pengaturan.
     emit(state.copyWith(status: DatabaseStatus.bekerja));
-    final kesalahan = await _service.validasiImpor(event.path);
+    // Validasi ikut dibungkus try: bila pemeriksaannya sendiri yang
+    // gagal (berkas hilang di tengah jalan, IO error), status harus
+    // kembali dengan pesan — bukan berhenti di status bekerja.
+    final String? kesalahan;
+    try {
+      kesalahan = await _service.validasiImpor(event.path);
+    } catch (e) {
+      emit(state.copyWith(
+        status: DatabaseStatus.gagal,
+        pesan: 'Gagal memeriksa berkas impor: $e',
+      ));
+      emit(state.copyWith(status: DatabaseStatus.awal));
+      return;
+    }
     if (kesalahan != null) {
       emit(state.copyWith(status: DatabaseStatus.gagal, pesan: kesalahan));
       emit(state.copyWith(status: DatabaseStatus.awal));

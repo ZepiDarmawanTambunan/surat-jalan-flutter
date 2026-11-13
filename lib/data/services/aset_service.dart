@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:ui' as ui;
 
 import 'package:flutter/services.dart';
 import 'package:path/path.dart' as p;
@@ -40,6 +41,23 @@ class AsetService {
             cocok([0x57, 0x45, 0x42, 0x50], 8)); // WebP (RIFF....WEBP)
   }
 
+  /// Memeriksa gambar bisa DIDEKODE utuh, bukan hanya header-nya.
+  /// Pemeriksaan magic bytes saja tidak cukup: berkas terpotong /
+  /// rusak di tengah lolos header, lalu meledakkan pembuatan PDF
+  /// ("Unable decode the image") untuk SEMUA surat. Dipakai saat
+  /// menyimpan unggahan dan saat memuat aset aktif.
+  static Future<bool> gambarBisaDidekode(Uint8List bytes) async {
+    try {
+      final codec = await ui.instantiateImageCodec(bytes);
+      final frame = await codec.getNextFrame();
+      frame.image.dispose();
+      codec.dispose();
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
   Future<Directory> _folderAset() async {
     final docs = await getApplicationDocumentsDirectory();
     final folder = Directory(p.join(docs.path, 'aset_dokumen'));
@@ -63,7 +81,12 @@ class AsetService {
       if (path != null) {
         final berkas = File(path);
         if (await berkas.exists()) {
-          return berkas.readAsBytes();
+          final bytes = await berkas.readAsBytes();
+          // Pertahanan berlapis: unggahan yang ternyata rusak
+          // (mis. tersimpan dari versi aplikasi lama yang hanya
+          // memeriksa header) JANGAN sampai masuk ke PDF — pakai
+          // gambar bawaan untuk jenis ini.
+          if (await gambarBisaDidekode(bytes)) return bytes;
         }
       }
       try {
@@ -95,6 +118,10 @@ class AsetService {
     final bytes = await sumber.readAsBytes();
     if (!berkasGambarValid(bytes)) {
       return 'Berkas bukan gambar yang didukung (PNG/JPG/WebP/GIF/BMP).';
+    }
+    if (!await gambarBisaDidekode(bytes)) {
+      return 'Berkas gambar rusak / tidak bisa dibaca utuh. '
+          'Pilih berkas gambar lain.';
     }
     var ekstensi = p.extension(pathSumber).toLowerCase();
     if (ekstensi.isEmpty || ekstensi.length > 5) ekstensi = '.png';

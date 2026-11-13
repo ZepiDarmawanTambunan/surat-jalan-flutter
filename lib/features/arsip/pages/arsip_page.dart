@@ -35,17 +35,27 @@ class _ArsipPageState extends State<ArsipPage> {
           MaterialPageRoute(builder: (_) => PratinjauSuratPage(surat: surat)),
         );
       case AksiSurat.bagikanPdf:
-        final pdfService = context.read<PdfService>();
-        final pengaturanRepository = context.read<PengaturanRepository>();
-        final asetService = context.read<AsetService>();
-        final pengaturan = await pengaturanRepository.ambil();
-        final aset = await asetService.muatAktif();
-        if (!mounted) return;
-        final bytes = await pdfService.buatPdf(surat, pengaturan, aset: aset);
-        await Printing.sharePdf(
-          bytes: bytes,
-          filename: pdfService.namaBerkas(surat),
-        );
+        // Pembuatan PDF bisa gagal (mis. data/aset bermasalah):
+        // tangkap dan beri pesan, jangan jadi error tanpa umpan balik.
+        try {
+          final pdfService = context.read<PdfService>();
+          final pengaturanRepository = context.read<PengaturanRepository>();
+          final asetService = context.read<AsetService>();
+          final pengaturan = await pengaturanRepository.ambil();
+          final aset = await asetService.muatAktif();
+          if (!mounted) return;
+          final bytes =
+              await pdfService.buatPdf(surat, pengaturan, aset: aset);
+          await Printing.sharePdf(
+            bytes: bytes,
+            filename: pdfService.namaBerkas(surat),
+          );
+        } catch (e) {
+          if (!mounted) return;
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text('Gagal membuat PDF: $e')),
+          );
+        }
       case AksiSurat.ajukanUlang:
         context.read<ArsipBloc>().add(ArsipSuratDiajukanUlang(surat.id!));
       case AksiSurat.hapus:
