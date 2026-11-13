@@ -649,8 +649,11 @@ class PdfService {
 
   /// Tumpukan tanda tangan + cap (stempel) seperti dokumen resmi
   /// pada umumnya: ttd digambar dulu, lalu cap — sedikit miring —
-  /// menumpang DI ATAS sisi kiri ttd dan bersentuhan sedikit
-  /// (tumpang tindih ±14 pt), sehingga cap berada di lapisan atas.
+  /// menumpang DI ATAS badan kiri ttd (tumpang tindih ±30 pt).
+  /// Tumpang tindih dibuat cukup dalam agar urutan cap-di-atas-ttd
+  /// terbaca jelas: garis-garis cap yang tipis memotong goresan ttd
+  /// di banyak titik; bila cap hanya menyentuh tepi ttd, goresan
+  /// ttd yang tebal membuat hasilnya tampak seperti ttd di atas cap.
   /// Bila gambar aset tidak ada, jatuh ke stempel teks + keterangan.
   pw.Widget _capDanTtd(AsetDokumen? aset) {
     final cap = aset?.logoCap;
@@ -691,12 +694,12 @@ class PdfService {
                 fit: pw.BoxFit.contain,
               ),
             ),
-          // Cap terakhir (lapisan atas), menumpang sedikit di sisi
-          // kiri tanda tangan.
+          // Cap terakhir (lapisan atas), menumpang di badan kiri
+          // tanda tangan.
           if (cap != null)
             pw.Positioned(
-              left: 10,
-              top: 3,
+              left: 26,
+              top: 6,
               child: pw.Transform.rotate(
                 angle: -0.05,
                 child: pw.Image(
